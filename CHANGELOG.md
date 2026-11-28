@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.03 — Quieter phone, calmer police, clean slate after a bust
+- **Marketplace pings no longer flood the screen.** A listing priced well under its value drew a new buyer every few seconds, each with its own on-screen message. In a 10-minute test with six cars listed (three of them cheap) that was 571 phone messages; it is now 13.
+  - Buyers never write more often than about every 25 seconds per listing, however low the price.
+  - A listing with two unanswered offers, or a deal or meet-up in progress, doesn't attract another buyer until you deal with them.
+  - Unprompted buyer pings show at most once every 20 seconds; the rest are summed up in one line ("3 more marketplace messages — check your phone"). Replies to your own offers still show right away.
+  - The phone button shows a red dot while you have unread marketplace messages.
+- **Police pull over far fewer drivers.** In the same 10-minute test, traffic stops went from 30 to 3.
+  - Only one traffic stop happens at a time, with a 2–3 minute breather before the next.
+  - Random speeders are rarer; patrols are called in for bad drivers less often.
+  - Fewer stops end in an arrest (15% instead of 35%), and fewer drivers try to run.
+  - Police raids on dealers and gang members are about half as frequent.
+  - Messages about stops, arrests and people taken into custody only appear when it happens on screen.
+- **Busted or wasted wipes your description.** The outfit and car description that was out on you is closed when you leave the station or hospital, along with any witness calls still pending. Before, cops could recognise the outfit and arrest you again straight away.
+
 ## 2.02 — A screen where nothing overlaps
 The on-screen buttons and pop-ups used to be drawn by a dozen separate systems, each at its own fixed spot, so they landed on top of each other. Now one layout manager places everything, and anything that isn't a fixed control is put where there is free space.
 - **Action buttons sit in one row.** SNEAK, HACK, TAKEDOWN, BRIBE and SURRENDER are now one row of pills next to the movement stick, always in the same order. Extra ones wrap to a second row instead of covering the USE, SWAP or GET IN buttons.

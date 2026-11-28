@@ -34,6 +34,9 @@ function fileDesc(look, how) { if (!look) return; const old = G.desc; G.desc = {
 // a cop seeing it himself files the description on the spot
 { const _ct = crimeT; crimeT = function (sev, label) { const cop = G.sil ? G.sil.cop : copSees(); const r = _ct(sev, label); if (cop && sev >= .3) { const L = lookNow(); fileDesc(L, 'cop'); memAdd(L); } return r; }; }
 
+// once you've been busted or died, the description that was out on you is closed: nobody recognises the outfit or the car afterwards
+{ const _rs = respawn; respawn = function () { const r = _rs.apply(this, arguments); G.desc = null; G.reports = []; G.recT = 6; return r; }; }
+
 // ---------- neighbourhood memory ----------
 const MEM = () => G.save.mem || (G.save.mem = {});
 function memAdd(look) { const p = G.player, x = G.scene ? G.outPos.x : p.x, y = G.scene ? G.outPos.y : p.y, d = districtAt(x, y), M = MEM(), m = M[d] || (M[d] = { car: {}, shirt: {}, t: 0 }); m.t = Date.now();

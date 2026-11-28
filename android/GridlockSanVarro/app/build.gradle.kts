@@ -6,8 +6,8 @@ android {
         applicationId = "com.gridlock.sanvarro"
         minSdk = 24
         targetSdk = 35
-        versionCode = 104
-        versionName = "2.02"
+        versionCode = 105
+        versionName = "2.03"
     }
     buildTypes {
         release {

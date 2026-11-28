@@ -83,20 +83,26 @@ function genListingOld(M) {
   return { id: 'm' + (M.seq++), type, color: pick(d.cols), mods, claim, real, scam: scam ? 1 : 0, ask, floor: r50(ask * (scam ? .55 : desperate ? .68 + Math.random() * .08 : .8 + Math.random() * .15)), temper: Math.random(), seller: randName(), desc: scam ? pick(MK_DESC.scam) : desperate ? 'Need gone this week. ' + pick(MK_DESC.good) : claim < .7 ? pick(MK_DESC.meh) : pick(MK_DESC.good), t: M.clock, exp: M.clock + 150 + Math.random() * 360, legit: scam && Math.random() < .5 ? 0 : 1, asked: 0, hot: Math.random() < .5 };
 }
 // ---------- tick: buyers, sellers, feed ----------
-const waitFor = r => 55 * Math.exp(5.2 * (r - 1));
-function mkNote(text) { Snd.play('pop'); msg('📱 ' + text, '#4fc3f7'); if (Panel.mode === 'phone' && Panel.tab === 'market') Panel.render(); }
+// seconds until the next buyer writes: quicker when the price is low — but never a flood, however far under value the ask is
+const waitFor = r => { const w = 55 * Math.exp(5.2 * (r - 1)); return isFinite(w) ? Math.max(25, w) : 60; };
+// a listing with two unanswered offers, or a deal or meet in progress, doesn't attract another buyer yet
+function mkBusy(l, now) { const live = VMK().msgs.filter(m => m.lid === l.id && m.side === 'sell' && !m.done && !(m.exp && now > m.exp)), busy = live.length >= 2 || live.some(m => m.kind !== 'offer'); if (busy) l.nextT = Math.max(l.nextT || 0, now + 10 + Math.random() * 20); return busy; }
+// phone pings: replies to you show right away; unprompted buyer pings show at most one every 20 s — the rest are counted and summed up in one line
+function mkNote(text) { if (Panel.mode === 'phone' && Panel.tab === 'market') Panel.render(); const cold = / messaged you about | wants your /.test(text);
+  if (cold && G.t - (G.mkPingT ?? -99) < 20) { G.mkHeld = (G.mkHeld | 0) + 1; return; } if (cold) G.mkPingT = G.t; Snd.play('pop'); msg('📱 ' + text, '#4fc3f7'); }
+function mkNoteFlush() { if (!G.mkHeld || G.t - (G.mkPingT ?? -99) < 20) return; const n = G.mkHeld; G.mkHeld = 0; G.mkPingT = G.t; Snd.play('pop'); msg('📱 ' + n + ' more marketplace message' + (n > 1 ? 's' : '') + ' — check your phone', '#4fc3f7'); }
 function marketTick0(dt) {
   if (!G.save) return; const M = VMK(); M.clock += dt; if ((M._acc = (M._acc || 0) + dt) < .5) return; M._acc = 0; const now = M.clock, L = myCars();
   M.feed = M.feed.filter(l => l.exp > now || l.deal); while (M.feed.length < 7) M.feed.push(genListing(M));
   M.list = M.list.filter(l => gRec(l.gid)); for (const l of M.list) { const r = gRec(l.gid); l.v = recValue(r); }
-  for (const l of M.list) { if (Math.random() < .2 / Math.max(.5, l.ask / l.v)) l.views = (l.views | 0) + 1; if (now < l.nextT) continue; l.views = (l.views | 0) + rint(3, 12); const r = gRec(l.gid); const bv = l.v * (.85 + Math.random() * .3), low = Math.random() < .22; let offer;
+  for (const l of M.list) { if (Math.random() < .2 / Math.max(.5, l.ask / l.v)) l.views = (l.views | 0) + 1; if (!(now < l.nextT) && mkBusy(l, now)) continue; if (now < l.nextT) continue; l.views = (l.views | 0) + rint(3, 12); const r = gRec(l.gid); const bv = l.v * (.85 + Math.random() * .3), low = Math.random() < .22; let offer;
     if (low) offer = r50(l.v * (.45 + Math.random() * .2)); else if (l.ask <= bv) offer = Math.random() < .65 ? l.ask : r50(l.ask * (.9 + Math.random() * .07)); else offer = r50(Math.min(bv, l.ask * .96) * (.88 + Math.random() * .1));
     offer = Math.min(offer, l.ask); const who = randName(), d = CAR_TYPES[r.type].name;
     M.msgs.unshift({ unread: 1, id: 'x' + (M.seq++), side: 'sell', ctype: r.type, lid: l.id, gid: l.gid, who, bv, offer, t: now, exp: now + 300, kind: 'offer', text: low ? pick(['lowest you\'ll go? I can do ' + money(offer) + ' cash right now', money(offer) + ' and I pick it up tonight', 'would you take ' + money(offer) + '? it\'s an old ' + d]) : offer >= l.ask ? pick(['Is this still available? I\'ll pay the ' + money(offer) + ' asking.', 'Hi! I want it. ' + money(offer) + ' works for me.', 'Full price, cash. Where can I see the ' + d + '?']) : pick(['Hey, interested in the ' + d + '. Would you do ' + money(offer) + '?', 'Can you do ' + money(offer) + '? I can come today.', 'Nice ride. ' + money(offer) + ' is what I have.']) });
     l.nextT = now + waitFor(l.ask / l.v) * (isLegitRec(r) ? 1 : 2.5) * (.5 + Math.random()); mkNote(who.split(' ')[0] + ' messaged you about your ' + d);
   }
   for (const m of M.msgs) { if (m.pend && now >= m.pend.at) { const f = m.pend.f; m.pend = null; m.unread = 1; f(m); } if (!m.done && m.exp && now > m.exp) { m.done = 1; m.expired = 1; } }
-  if (M.msgs.length > 40) M.msgs.length = 40;
+  if (M.msgs.length > 40) M.msgs.length = 40; mkNoteFlush();
 }
 // seller-side reply to your counter
 function counterBuyer0(m, price) {
