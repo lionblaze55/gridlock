@@ -32,7 +32,7 @@ function npcLawTick(dt) {
     for (const a of crooks) { if (a.copOn && !a.copOn.dead && a.copOn.npcT === a) continue; if (dist2(cop.x, cop.y, a.x, a.y) < 460 * 460 && (dist2(cop.x, cop.y, a.x, a.y) < 200 * 200 || losClear(cop.x, cop.y, a.x, a.y))) { copEngage(cop, a); break; } } }
   // nobody in uniform saw it? a bystander calls it in
   if (!G.scene) for (const a of crooks) { if (a.reported || a.copOn || a.npcCrime < 2 || G.t - a.npcCrimeAt < 6) continue; a.reported = 1; if (Math.random() > .9) continue;
-    for (let k = 0; k < 10; k++) { const ang = rnd(0, TAU), r = rnd(520, 760), x = a.x + Math.cos(ang) * r, y = a.y + Math.sin(ang) * r; if (tileAt(Math.floor(x / T), Math.floor(y / T)) !== TILE.WALK || inView(x, y, 40)) continue; const cop = new Ped(x, y, { role: 'cop' }); cop.chaseSpawn = 1; G.peds.push(cop); copEngage(cop, a); if (a.victimPl) msg('📞 Someone called the cops on ' + a.name.split(' ')[0] + '.', '#7fdbff'); break; } }
+    for (let k = 0; k < 10; k++) { const ang = rnd(0, TAU), r = rnd(520, 760), x = a.x + Math.cos(ang) * r, y = a.y + Math.sin(ang) * r; if (tileAt(Math.floor(x / T), Math.floor(y / T)) !== TILE.WALK || inView(x, y, 40)) continue; const cop = new Ped(x, y, { role: 'cop' }); cop.chaseSpawn = 1; G.peds.push(cop); copEngage(cop, a); if (a.victimPl && !SIMPLE.quiet) msg('📞 Someone called the cops on ' + a.name.split(' ')[0] + '.', '#7fdbff'); break; } }
   // cuffed suspects get led away
   for (let i = peds.length - 1; i >= 0; i--) { const a = peds[i]; if (a.leaveT && G.t > a.leaveT && !inView(a.x, a.y, -60)) peds.splice(i, 1); else if (a.leaveT && G.t > a.leaveT + 6) peds.splice(i, 1); }
 }

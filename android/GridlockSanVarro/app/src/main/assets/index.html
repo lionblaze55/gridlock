@@ -3515,7 +3515,7 @@ function ambientColor(dk) {
 }
 function updateWorldTime(dt) {
   const before = G.tod; G.tod += dt * 24 / 1200; if (G.tod >= 24) { G.tod -= 24; G.day++; newDay(); }
-  const w = G.weather; w.t -= dt; if (w.t <= 0) { w.t = rnd(140, 320); w.target = G.settings.weather !== 0 && Math.random() < .3 ? rnd(.6, 1) : 0; if (w.target > 0 && G.mode === 'play' && !G.scene) msg('It\'s starting to rain.', '#9fc5e8'); }
+  const w = G.weather; w.t -= dt; if (w.t <= 0) { w.t = rnd(140, 320); w.target = G.settings.weather !== 0 && Math.random() < .3 ? rnd(.6, 1) : 0; if (w.target > 0 && G.mode === 'play' && !G.scene && !SIMPLE.quiet) msg('It\'s starting to rain.', '#9fc5e8'); }
   if (G.settings.weather === 0) w.target = 0;
   w.rain += clamp(w.target - w.rain, -dt / 8, dt / 8);
 }
@@ -8500,7 +8500,7 @@ function npcLawTick(dt) {
     for (const a of crooks) { if (a.copOn && !a.copOn.dead && a.copOn.npcT === a) continue; if (dist2(cop.x, cop.y, a.x, a.y) < 460 * 460 && (dist2(cop.x, cop.y, a.x, a.y) < 200 * 200 || losClear(cop.x, cop.y, a.x, a.y))) { copEngage(cop, a); break; } } }
   // nobody in uniform saw it? a bystander calls it in
   if (!G.scene) for (const a of crooks) { if (a.reported || a.copOn || a.npcCrime < 2 || G.t - a.npcCrimeAt < 6) continue; a.reported = 1; if (Math.random() > .9) continue;
-    for (let k = 0; k < 10; k++) { const ang = rnd(0, TAU), r = rnd(520, 760), x = a.x + Math.cos(ang) * r, y = a.y + Math.sin(ang) * r; if (tileAt(Math.floor(x / T), Math.floor(y / T)) !== TILE.WALK || inView(x, y, 40)) continue; const cop = new Ped(x, y, { role: 'cop' }); cop.chaseSpawn = 1; G.peds.push(cop); copEngage(cop, a); if (a.victimPl) msg('📞 Someone called the cops on ' + a.name.split(' ')[0] + '.', '#7fdbff'); break; } }
+    for (let k = 0; k < 10; k++) { const ang = rnd(0, TAU), r = rnd(520, 760), x = a.x + Math.cos(ang) * r, y = a.y + Math.sin(ang) * r; if (tileAt(Math.floor(x / T), Math.floor(y / T)) !== TILE.WALK || inView(x, y, 40)) continue; const cop = new Ped(x, y, { role: 'cop' }); cop.chaseSpawn = 1; G.peds.push(cop); copEngage(cop, a); if (a.victimPl && !SIMPLE.quiet) msg('📞 Someone called the cops on ' + a.name.split(' ')[0] + '.', '#7fdbff'); break; } }
   // cuffed suspects get led away
   for (let i = peds.length - 1; i >= 0; i--) { const a = peds[i]; if (a.leaveT && G.t > a.leaveT && !inView(a.x, a.y, -60)) peds.splice(i, 1); else if (a.leaveT && G.t > a.leaveT + 6) peds.splice(i, 1); }
 }
@@ -11682,7 +11682,7 @@ function copCarAt(pt, job) { const c = new Car('cop', pt.x, pt.y, pt.a); c.drive
 function footCop(x, y, job) { const q = new Ped(x, y, { role: 'cop' }); q.lawJob = job; q.state = 'idle'; q.persist = 1; G.peds.push(q); return q; }
 function walkTo(q, x, y, spd) { q.state = 'goto'; q.after = 'idle'; q.goSpd = spd || 95; q.pathQ = null; const d = dist(q.x, q.y, x, y); if (d < 60 || G.scene) { q.goal = [x, y]; return; } const a = typeof pedSteer === 'function' ? pedSteer(q, x, y) : Math.atan2(y - q.y, x - q.x); q.goal = [q.x + Math.cos(a) * 56, q.y + Math.sin(a) * 56]; }
 const nearMe = (x, y, r) => { const p = G.player; return p && dist2(x, y, p.x, p.y) < r * r; };
-const lawMsg = (x, y, t) => { if (nearMe(x, y, 1100)) msg(t, '#7fdbff'); };
+const lawMsg = (x, y, t) => { if (!SIMPLE.quiet && nearMe(x, y, 1100)) msg(t, '#7fdbff'); };
 function suspectFromCar(car) { const d = car.driver || {}, side = car.a - Math.PI / 2, x = car.x + Math.cos(side) * (car.W / 2 + 12), y = car.y + Math.sin(side) * (car.W / 2 + 12);
   const q = new Ped(x, y, d.gang ? { gang: d.gang } : { role: 'civ', skin: d.skin, shirt: d.shirt, name: d.name }); q.persist = 1; G.peds.push(q); car.driver = null; car.ai = { mode: 'parked' }; car.throttle = 0; car.brake = 1; return q; }
 function cuff(q) { q.cuffed = 1; q.state = 'idle'; q.still = 1; q.weapon = 0; q.hostile = 0; q.target = null; q.npcCrime = 0; q.persist = 1; }
@@ -11707,7 +11707,7 @@ function endJob(J, fail) { LAW.jobs = LAW.jobs.filter(j => j !== J); if (fail) {
 function flagDriver(c, why) { if (!c || !c.driver || c === pCar() || c.remote || c.d.siren || c.lawJob || (c.driver && c.driver.role === 'cop') || c.pulled) return; c.offT = G.t; c.offWhy = c.offWhy || why; c.offN = (c.offN || 0) + 1; }
 { const _cc = carCarCollide; carCarCollide = function (a, b) { const sa = a.spd || 0, sb = b.spd || 0, r = _cc(a, b); if (Math.max(sa, sb) > 260 && dist(a.x, a.y, b.x, b.y) < (a.L + b.L) / 2 + 4) { const bad = sa >= sb ? a : b; if (bad !== pCar()) flagDriver(bad, 'Reckless driving'); } return r; }; }
 { const _ph = carPedHits; carPedHits = function (L) { const before = new Map(); for (const q of G.peds) if (!q.dead) before.set(q, q.hp); const r = _ph(L); for (const [q, hp] of before) if (q.hp < hp && q !== G.player) { const c = L.find(c => c !== pCar() && c.driver && dist2(c.x, c.y, q.x, q.y) < (c.L * .8) ** 2); if (c) flagDriver(c, 'Hit and run'); } return r; }; }
-function startStop(cop, tgt) { LAW.stopCD = G.t + rnd(100, 160); const J = { kind: 'stop', car: cop, tgt, t0: G.t, phase: 'pursue', fled: tgt.offWhy === 'Hit and run' || Math.random() < .12 }; tgt.pulled = 1; cop.ai = { mode: 'law', stuck: 0, rev: 0, blockT: 0, wps: [], lane: 0, dir: 0 }; cop.lawJob = J; cop.siren = 1; LAW.jobs.push(J);
+function startStop(cop, tgt) { LAW.stopCD = G.t + (SIMPLE.quiet ? rnd(420, 720) : rnd(100, 160)); const J = { kind: 'stop', car: cop, tgt, t0: G.t, phase: 'pursue', fled: tgt.offWhy === 'Hit and run' || Math.random() < .12 }; tgt.pulled = 1; cop.ai = { mode: 'law', stuck: 0, rev: 0, blockT: 0, wps: [], lane: 0, dir: 0 }; cop.lawJob = J; cop.siren = 1; LAW.jobs.push(J);
   J.carGoal = c => J.phase === 'pursue' ? [tgt.x, tgt.y, J.fled ? 0 : 70] : J.phase === 'pull' ? [tgt.x - Math.cos(tgt.a) * (tgt.L / 2 + 40), tgt.y - Math.sin(tgt.a) * (tgt.L / 2 + 40), 22] : null;
   if (J.fled && tgt.ai) { tgt.ai.cruise = Math.min(700, tgt.st.max * .95); tgt.horn = 1; } if (inView(tgt.x, tgt.y, 40)) lawMsg(tgt.x, tgt.y, '🚓 A patrol car lit up a ' + tgt.d.name + ' — ' + (tgt.offWhy || 'speeding').toLowerCase() + '.'); }
 function stopTick(J) { const { car, tgt } = J; if (car.dead || tgt.dead || !tgt.ai || tgt === pCar() || !G.cars.includes(car) || !G.cars.includes(tgt) || G.t - J.t0 > 90) { tgt.pulled = 0; return endJob(J, 1); } const d = dist(car.x, car.y, tgt.x, tgt.y);
@@ -11728,19 +11728,20 @@ function stopTick(J) { const { car, tgt } = J; if (car.dead || tgt.dead || !tgt.
 function patrolTick() { const p = G.player, cops = G.cars.filter(c => c.type === 'cop' && !c.dead && c.driver && c.ai && c.ai.mode === 'traffic' && !c.lawJob && c !== pCar());
   const bad = G.cars.filter(c => c.offT && G.t - c.offT < 25 && !c.pulled && !c.dead && c.driver && c !== pCar());
   // one traffic stop at a time, and a breather between them
+  if (LAW.stopCD === undefined) LAW.stopCD = G.t + rnd(150, 300);
   const calm = G.t < (LAW.stopCD || 0) || LAW.jobs.some(J => J.kind === 'stop');
   for (const b of bad) { if (calm || G.t < (LAW.stopCD || 0)) break; const cop = cops.find(c => dist2(c.x, c.y, b.x, b.y) < 800 * 800 && losClear(c.x, c.y, b.x, b.y)); if (cop) { startStop(cop, b); cops.splice(cops.indexOf(cop), 1); continue; }
-    if (!b.called && nearMe(b.x, b.y, 1000) && Math.random() < .3) { b.called = 1; const pt = roadNear(b.x, b.y, 600, 1000, 1); if (pt) { const c = new Car('cop', pt.x, pt.y, pt.a); c.driver = { role: 'cop', name: randName() }; G.cars.push(c); startStop(c, b); } } }
+    if (!SIMPLE.quiet && !b.called && nearMe(b.x, b.y, 1000) && Math.random() < .3) { b.called = 1; const pt = roadNear(b.x, b.y, 600, 1000, 1); if (pt) { const c = new Car('cop', pt.x, pt.y, pt.a); c.driver = { role: 'cop', name: randName() }; G.cars.push(c); startStop(c, b); } } }
   // a little bad driving now and then, so the patrols have something to do
   if ((LAW.spdT = (LAW.spdT || rnd(70, 110)) - .5) <= 0) { LAW.spdT = rnd(110, 180); const L = G.cars.filter(c => c.ai && c.ai.mode === 'traffic' && c.driver && !c.d.siren && c !== pCar() && !c.remote && nearMe(c.x, c.y, 900) && !c.pulled);
-    if (L.length && !calm) { const c = pick(L); c.ai.cruise = Math.min(680, c.st.max * .9); c.horn = .6; flagDriver(c, 'Speeding'); } }
+    if (L.length && !calm && !SIMPLE.quiet) { const c = pick(L); c.ai.cruise = Math.min(680, c.st.max * .9); c.horn = .6; flagDriver(c, 'Speeding'); } }
   // keep a patrol car or two in the area
   if ((LAW.patT = (LAW.patT || 8) - .5) <= 0) { LAW.patT = rnd(30, 50); const near = G.cars.filter(c => c.type === 'cop' && !c.dead && nearMe(c.x, c.y, 1400)).length; if (near < 2 && !RURALSET.has(districtAt(p.x, p.y))) { const pt = roadNear(p.x, p.y, 750, 1150, 1); if (pt) { const c = new Car('cop', pt.x, pt.y, pt.a); c.driver = { role: 'cop', name: randName() }; makeTrafficAI(c, lawDir(pt.a), 0); G.cars.push(c); } } } }
 // ---------- 3. gang trouble: corner beatdowns, and police raids on dealers and crews ----------
 function gangTick() { const p = G.player;
-  if ((LAW.gvT = (LAW.gvT || rnd(15, 30)) - .5) <= 0) { LAW.gvT = rnd(30, 55); const gs = G.peds.filter(q => q.gang && !q.dead && !q.hostile && !q.cuffed && (q.state === 'walk' || q.state === 'idle') && nearMe(q.x, q.y, 650));
+  if ((LAW.gvT = (LAW.gvT || (SIMPLE.quiet ? rnd(60, 120) : rnd(15, 30))) - .5) <= 0) { LAW.gvT = SIMPLE.quiet ? rnd(140, 240) : rnd(30, 55); const gs = G.peds.filter(q => q.gang && !q.dead && !q.hostile && !q.cuffed && (q.state === 'walk' || q.state === 'idle') && nearMe(q.x, q.y, 650));
     for (const g of gs) { const v = G.peds.find(q => q !== g && !q.dead && !q.cuffed && !q.lawJob && q.role === 'civ' && !q.gang && !q.persist && dist2(q.x, q.y, g.x, g.y) < 260 * 260); if (!v) continue; g.state = 'fight'; g.target = v; g.timer = 18; g.still = 0; pedSay(g, pick(['You lost, homie?', 'Run your pockets!', 'Wrong block!', 'What you looking at?'])); v.state = 'flee'; v.threat = g; v.timer = 6; break; } }
-  if ((LAW.raidT = (LAW.raidT || rnd(80, 130)) - .5) <= 0) { LAW.raidT = rnd(150, 230); const L = G.peds.filter(q => (q.dealer || q.gang) && !q.dead && !q.cuffed && !q.copOn && nearMe(q.x, q.y, 900) && !RURALSET.has(districtAt(q.x, q.y)));
+  if ((LAW.raidT = (LAW.raidT || (SIMPLE.quiet ? rnd(240, 400) : rnd(80, 130))) - .5) <= 0) { LAW.raidT = SIMPLE.quiet ? rnd(480, 780) : rnd(150, 230); const L = G.peds.filter(q => (q.dealer || q.gang) && !q.dead && !q.cuffed && !q.copOn && nearMe(q.x, q.y, 900) && !RURALSET.has(districtAt(q.x, q.y)));
     if (L.length) { const tgt = pick(L), pt = roadNear(tgt.x, tgt.y, 650, 1000, 1); if (pt) { const J = { kind: 'raid', tgt, t0: G.t, phase: 'drive' }; J.car = copCarAt(pt, J); J.carGoal = () => { if (J.phase !== 'drive') return null; const k = curbOf(J, tgt); return [k.x, k.y, 36]; }; LAW.jobs.push(J); } } } }
 function raidTick(J) { const { car, tgt } = J; if (car.dead || !G.cars.includes(car) || tgt.dead || G.t - J.t0 > 80) { if (tgt.dead) lawMsg(tgt.x, tgt.y, '🚓 Raid over — the suspect didn\'t make it.'); else if (J.phase === 'out' && !tgt.cuffed) lawMsg(tgt.x, tgt.y, '🚓 The suspect gave the cops the slip.'); return endJob(J, 1); }
   if (J.phase === 'drive' && car.spd < 30 && (dist2(car.x, car.y, tgt.x, tgt.y) < 160 * 160 || dist2(car.x, car.y, curbOf(J, tgt).x, curbOf(J, tgt).y) < 70 * 70)) { J.phase = 'out'; car.ai.mode = 'parked'; car.brake = 1; for (const s of [-1, 1]) { const a = car.a + Math.PI / 2 * s, q = new Ped(car.x + Math.cos(a) * (car.W / 2 + 12), car.y + Math.sin(a) * (car.W / 2 + 12), { role: 'cop' }); G.peds.push(q); tgt.npcCrime = Math.max(tgt.npcCrime || 0, 2); tgt.npcCrimeT = G.t; tgt.npcCrimeAt = G.t - 10; copEngage(q, tgt); if (s < 0) J.cop = q; else J.cop2 = q; }
@@ -12436,10 +12437,10 @@ function convoyDue(g) { const F = FAC()[g], H = HIDE[g], p = G.player, px = G.sc
     if (to && from) { const tr = facCar(pick(['boxtruck', 'van', 'panelvan']), from, g); tr.convoy = 1; tr.facMax = 360; tr.facGoal = () => [to.x, to.y, 120];
       const eb = { x: from.x - Math.cos(from.a) * 90, y: from.y - Math.sin(from.a) * 90, a: from.a }, es = facCar(pick(['suv', 'bruiser', 'sedan']), eb, g); es.escort = 1; es.facMax = 420; es.facGoal = () => tr.dead ? null : [tr.x - Math.cos(tr.a) * 80, tr.y - Math.sin(tr.a) * 80, 50];
       FACX.conv.push({ g, tr, es, to, t0: G.t, cargo: pick(['guns', 'guns', 'drugs']) });
-      if (facGangAt(px, py) === g || dist2(px, py, from.x, from.y) < 1800 * 1800) msg('🚚 A ' + GANGS[g].name + ' supply truck is on its way to their hideout. Hit it and they\'ll feel it.', GANGS[g].col); return; } }
+      if (facGangAt(px, py) === g || dist2(px, py, from.x, from.y) < 1800 * 1800) if (!SIMPLE.quiet) msg('🚚 A ' + GANGS[g].name + ' supply truck is on its way to their hideout. Hit it and they\'ll feel it.', GANGS[g].col); return; } }
   // simulated far away
   const R = facRivals(g).filter(r => FAC()[r]), jack = R.length && Math.random() < .2 ? pick(R) : null;
-  if (jack) { FAC()[jack].sup = Math.min(100, FAC()[jack].sup + 15); const w = F.war; w[jack] = (w[jack] || 0) + 1; if (facGangAt(px, py) === g || facGangAt(px, py) === jack) msg('📰 Word on the street: the ' + GANGS[jack].name + ' jacked a ' + GANGS[g].name + ' shipment.', '#9fc5e8'); }
+  if (jack) { FAC()[jack].sup = Math.min(100, FAC()[jack].sup + 15); const w = F.war; w[jack] = (w[jack] || 0) + 1; if (facGangAt(px, py) === g || facGangAt(px, py) === jack) if (!SIMPLE.quiet) msg('📰 Word on the street: the ' + GANGS[jack].name + ' jacked a ' + GANGS[g].name + ' shipment.', '#9fc5e8'); }
   else F.sup = Math.min(100, F.sup + rnd(25, 35)); }
 function convoyHit(C, how) { if (C.hit) return; C.hit = 1; const g = C.g, F = FAC()[g], p = G.player; F.sup = Math.max(0, F.sup - 25); F.hunt = Math.min(6, F.hunt + 2.2); repAdd(g, -20); G.gangAggro[g] = Math.max(G.gangAggro[g] || 0, 90);
   const tr = C.tr; if (C.es && !C.es.dead && C.es.driver) facUnloadCar(C.es, 3, 1, p);
@@ -12513,7 +12514,7 @@ function facTick(dt) { const F = FAC(); facHideouts(); const p = G.player, here 
 //    and the police chopper only joins at 5★ when it's tactical.
 // Gangs don't care about the law: they care about what happens on their turf in front of their people.
 const TAC_RE = /gunfire|shots|murder|killing|armed robbery|explos|rocket|grenade|tank|heavy weapon|assaulting an officer|cop/i;
-const heatTac = () => (G.heatT || 0) >= 1 && (G.heatT || 0) >= G.heat * .4;
+const heatTac = () => SIMPLE.police ? stars() >= 3 : (G.heatT || 0) >= 1 && (G.heatT || 0) >= G.heat * .4;
 function swatOdds(st, car) { if (!heatTac()) return st >= 5 ? .1 : 0; return st >= 4 ? (car ? .5 : .55) : st >= 2 ? (car ? .3 : .35) : 0; }
 { const _c = crime; crime = function (sev, label) { const h0 = G.heat, p = G.player; const r = _c(sev, label); const dh = Math.max(0, G.heat - h0);
   if (dh > 0) { if (TAC_RE.test(label || '') || (!label && sev >= 1.5)) G.heatT = Math.min(5.99, (G.heatT || 0) + dh); else G.heatL = Math.min(5.99, (G.heatL || 0) + dh); }
@@ -12533,7 +12534,7 @@ function copCorrupt(q) { if (q.corrupt === undefined) q.corrupt = q.role === 'co
 // ---------- HUD: what kind of heat, and who else is hunting you ----------
 // the tags shown with the wanted stars: who is after you, and whether your description is out
 function threatLines() { const lines = [];
-  if (stars() > 0) lines.push(heatTac() ? ['🛡 SWAT RESPONSE', STAR_TAC] : ['🚓 POLICE', STAR_LOCAL]);
+  if (stars() > 0 && !SIMPLE.police) lines.push(heatTac() ? ['🛡 SWAT RESPONSE', STAR_TAC] : ['🚓 POLICE', STAR_LOCAL]);
   if (typeof FAC === 'function') { const F = FAC(); for (const g in F) if (F[g].hunt >= 1.5 || (G.gangAggro[g] || 0) > 0) lines.push(['☠ ' + GANGS[g].name, GANGS[g].col === '#111' ? '#ccc' : GANGS[g].col]); }
   if (typeof descLines === 'function') lines.push(...descLines());
   return lines; }
@@ -12542,7 +12543,7 @@ function threatLines() { const lines = [];
 // One scale: the number of stars is how hard the city is coming for you. The colour of the whole row says who:
 // blue = police only (local heat), red = it's gone tactical and SWAT is cleared to roll.
 const STAR_LOCAL = '#4fa3ff', STAR_TAC = '#ff4d4d';
-function starCol() { return heatTac() ? STAR_TAC : STAR_LOCAL; }
+function starCol() { return SIMPLE.police ? '#f2c230' : heatTac() ? STAR_TAC : STAR_LOCAL; }
 
 // ================= WITNESSES, DESCRIPTIONS, DISGUISES & MEMORY =================
 // • Witnesses describe what they saw: your car (make and colour) and your clothes. When the call goes through, dispatch
@@ -12564,13 +12565,13 @@ const DESC_LIFE = 480;
 const descLive = () => G.desc && (stars() > 0 || G.t - G.desc.t < DESC_LIFE);
 const matchCar = () => { const D = G.desc, c = pCar(); return !!(D && D.car && c && c === D.car && c.color === D.carColor); };
 const matchShirt = () => !!(G.desc && G.desc.shirt && G.player.shirt === G.desc.shirt);
-function fileDesc(look, how) { if (!look) return; const old = G.desc; G.desc = { car: look.car, carColor: look.car && look.car.color, carTxt: look.carTxt, shirt: look.shirt, shirtTxt: look.shirtTxt, t: G.t };
+function fileDesc(look, how) { if (!look || SIMPLE.police) return; const old = G.desc; G.desc = { car: look.car, carColor: look.car && look.car.color, carTxt: look.carTxt, shirt: look.shirt, shirtTxt: look.shirtTxt, t: G.t };
   const bits = []; if (look.car) bits.push('in a ' + look.carTxt); if (look.shirtTxt) bits.push('wearing ' + look.shirtTxt); if (bits.length && !(old && old.carTxt === G.desc.carTxt && old.shirt === G.desc.shirt && G.t - old.t < 30)) msg('📻 Dispatch: suspect ' + bits.join(', ') + '.', '#7fdbff'); }
 
 // ---------- witnesses carry a description, and some run for a payphone ----------
 { const _rc = reportCrime; reportCrime = function (st, label, how, forcedWho) { const n0 = G.reports.length, r = _rc(st, label, how, forcedWho); const R = G.reports[G.reports.length - 1];
   if (G.reports.length > n0 && R) { R.look = lookNow(); memAdd(R.look);
-    const w = R.who; if (w instanceof Ped && !G.scene && !w.inside && W.phones.length && Math.random() < .5) { const ph = W.phones.slice().sort((a, b) => dist2(a.x, a.y, w.x, w.y) - dist2(b.x, b.y, w.x, w.y))[0];
+    const w = R.who; if (!SIMPLE.police && w instanceof Ped && !G.scene && !w.inside && W.phones.length && Math.random() < .5) { const ph = W.phones.slice().sort((a, b) => dist2(a.x, a.y, w.x, w.y) - dist2(b.x, b.y, w.x, w.y))[0];
       if (ph && dist2(ph.x, ph.y, w.x, w.y) < 750 * 750) { R.phone = ph; R.t = G.t + 999; w.toPhone = ph; w.persist = 1; pedSay(w, pick(['Where\'s a phone?!', 'I need a phone!', 'Somebody call the cops — I\'ll find a phone!'])); } } }
   return r; }; }
 { const _rt = reportTick; reportTick = function () { const before = G.reports.slice(); _rt(); for (const r of before) if (!G.reports.includes(r) && !(r.who && r.who.dead) && r.look && !G.player.dead) fileDesc(r.look, 'witness');
@@ -12585,9 +12586,9 @@ function fileDesc(look, how) { if (!look) return; const old = G.desc; G.desc = {
 
 // ---------- neighbourhood memory ----------
 const MEM = () => G.save.mem || (G.save.mem = {});
-function memAdd(look) { const p = G.player, x = G.scene ? G.outPos.x : p.x, y = G.scene ? G.outPos.y : p.y, d = districtAt(x, y), M = MEM(), m = M[d] || (M[d] = { car: {}, shirt: {}, t: 0 }); m.t = Date.now();
+function memAdd(look) { if (SIMPLE.police) return; const p = G.player, x = G.scene ? G.outPos.x : p.x, y = G.scene ? G.outPos.y : p.y, d = districtAt(x, y), M = MEM(), m = M[d] || (M[d] = { car: {}, shirt: {}, t: 0 }); m.t = Date.now();
   if (look.carKey) m.car[look.carKey] = (m.car[look.carKey] || 0) + 1; if (look.shirt) m.shirt[look.shirt] = (m.shirt[look.shirt] || 0) + 1; }
-function knownHere() { const p = G.player; if (G.scene) return null; const m = MEM()[districtAt(p.x, p.y)]; if (!m) return null; const c = pCar(), ck = carKey(c);
+function knownHere() { const p = G.player; if (G.scene || SIMPLE.police) return null; const m = MEM()[districtAt(p.x, p.y)]; if (!m) return null; const c = pCar(), ck = carKey(c);
   if (ck && (m.car[ck] || 0) >= 3) return 'car'; if ((m.shirt[p.shirt] || 0) >= 3 && !c) return 'shirt'; return null; }
 
 // ---------- the tick: recognition, cooling off, laying low ----------
@@ -12631,7 +12632,7 @@ function playerLit() { const p = G.player; if (G.scene) return 1; const dk = dar
   for (const pr of propsNear(p.x, p.y, 175)) if (pr.t === 'lamp' && !pr.down && !lampOff(pr)) return 1 - dk * .15;
   for (const c of G.cars) if (c.driver && !c.dead && dist2(c.x, c.y, p.x, p.y) < 160 * 160) return 1 - dk * .25;
   return 1 - dk * .62; }
-function playerVis() { const p = G.player; if (!p || p.car) return 1; let v = playerLit(); if (p.sneak) v *= .6;
+function playerVis() { const p = G.player; if (!p || p.car) return 1; if (SIMPLE.police) return p.sneak ? .6 : 1; let v = playerLit(); if (p.sneak) v *= .6;
   const mv = Math.hypot(Input.mx || 0, Input.my || 0); if (mv < .1) v *= .85; else if (Input.sprint && !p.sneak) v *= 1.12;
   if (!G.scene && propsNear(p.x, p.y, 42).some(pr => (pr.t === 'bush' || pr.t === 'tree' || pr.t === 'palm' || pr.t === 'dumpster') && !pr.down)) v *= .68;
   return clamp(v, .18, 1.15); }
@@ -12689,7 +12690,8 @@ function koTick() { const peds = G.scene ? G.scene.peds : G.peds; for (const q o
 // ---------- HUD: SNEAK, TAKEDOWN and the eye meter ----------
 { const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; if (G.mode !== 'play' || !p || p.dead || p.car || G.surrender) return;
   // sneaking: the pill itself shows how visible you are
-  if (p.sneak) { const v = playerVis(), lv = v < .45 ? 0 : v < .75 ? 1 : 2; hudPill({ k: 'stealth', pri: 10, label: '🥷 ' + ['HIDDEN', 'DIM', 'EXPOSED'][lv], on: true, col: ['#7fff9f', '#ffd23f', '#ff6b6b'][lv], fn: toggleSneak }); }
+  if (p.sneak && SIMPLE.police) hudPill({ k: 'stealth', pri: 10, label: '🥷 SNEAKING', on: true, col: '#7fff9f', fn: toggleSneak });
+  else if (p.sneak) { const v = playerVis(), lv = v < .45 ? 0 : v < .75 ? 1 : 2; hudPill({ k: 'stealth', pri: 10, label: '🥷 ' + ['HIDDEN', 'DIM', 'EXPOSED'][lv], on: true, col: ['#7fff9f', '#ffd23f', '#ff6b6b'][lv], fn: toggleSneak }); }
   else hudPill({ k: 'stealth', pri: 10, label: '🥷 SNEAK', on: false, col: '#9b8cff', fn: toggleSneak });
   if (takedownTarget()) hudPill({ k: 'stealth', pri: 40, label: '✋ TAKEDOWN', on: true, col: '#ff9f43', fn: takedownNow }); }; }
 
@@ -13037,7 +13039,7 @@ const HSK = {
   blackout: ['🌑', 'Neighborhood blackout', 'Every streetlight in a wide area goes dark for two minutes. Drains the battery.', 3, 'lamps'] };
 const hasSk = k => !!HSK[k] && (HSK[k][3] === 0 || !!HKS().sk[k]);
 const hkNext = () => 60 + HKS().lvl * 45;
-function hkXP(n) { const H = HKS(); H.xp += n; let up = 0; while (H.xp >= hkNext()) { H.xp -= hkNext(); H.lvl++; H.pts++; up = 1; } if (up) { G.big = { text: 'HACKER LEVEL ' + (H.lvl + 1), col: '#00e5ff', t: 2.5, sub: '+1 skill point — open the skill tree from 📡 HACK', small: 1 }; Snd.play('mission'); } }
+function hkXP(n) { if (SIMPLE.hack) return; const H = HKS(); H.xp += n; let up = 0; while (H.xp >= hkNext()) { H.xp -= hkNext(); H.lvl++; H.pts++; up = 1; } if (up) { G.big = { text: 'HACKER LEVEL ' + (H.lvl + 1), col: '#00e5ff', t: 2.5, sub: '+1 skill point — open the skill tree from 📡 HACK', small: 1 }; Snd.play('mission'); } }
 { const _ds = devStats; devStats = function (d) { const s = _ds(d); if (d && DEV_MODELS[d.m].f === 'phone' && G.save.hk && G.save.hk.sk.battery) s.charges++; return s; }; }
 // ---------- city infrastructure: relays, steam pipes, cameras ----------
 const CITYD = { downtown: 4, midtown: 3, oldtown: 3, docks: 2, industrial: 3, suburbs: 2, park: 2, town: 2 };
@@ -13061,7 +13063,7 @@ const isCopCar = c => !!((c.driver && c.driver.role === 'cop') || /police|cruise
 { const _ms = markSeen; markSeen = function () { if (G.jamT > G.t) return; return _ms.apply(this, arguments); }; }
 // security cameras report what they see
 function camSees(cm) { if (cm.off > G.t) return false; const p = G.player, px = p.car ? p.car.x : p.x, py = p.car ? p.car.y : p.y, dx = px - cm.x, dy = py - cm.y, d = Math.hypot(dx, dy); if (d > 300 * playerVis() + 60) return false; return (dx * cm.fx + dy * cm.fy) / (d || 1) > .25 && losClear(cm.x, cm.y, px, py); }
-{ const _c = crime; crime = function (sev, label) { const r0 = (G.reports || []).length, s0 = stars(); const r = _c(sev, label); if (!G.scene && sev >= .3 && (G.reports || []).length === r0 && stars() === s0 && W.cams) { const p = G.player, cm = W.cams.find(c => dist2(c.x, c.y, p.x, p.y) < 380 * 380 && camSees(c)); if (cm) { try { fileDesc(lookNow(), 'cam'); } catch (e) { } reportCrime(sev >= .8 ? 2 : 1, label || 'Caught on camera', 'alarm'); msg('📹 A security camera caught that.', '#ff9f43'); } } return r; }; }
+{ const _c = crime; crime = function (sev, label) { const r0 = (G.reports || []).length, s0 = stars(); const r = _c(sev, label); if (!G.scene && sev >= .3 && (G.reports || []).length === r0 && stars() === s0 && W.cams && !SIMPLE.police) { const p = G.player, cm = W.cams.find(c => dist2(c.x, c.y, p.x, p.y) < 380 * 380 && camSees(c)); if (cm) { try { fileDesc(lookNow(), 'cam'); } catch (e) { } reportCrime(sev >= .8 ? 2 : 1, label || 'Caught on camera', 'alarm'); msg('📹 A security camera caught that.', '#ff9f43'); } } return r; }; }
 // payphones with a cut line
 { const _u = update; update = function (dt) { _u(dt); if (!G.reports) return; for (const r of G.reports) if (r.phone && r.phone.cut > G.t && r.calling && !r.cutDone) { r.cutDone = 1; const w = r.who; if (w) { pedSay(w, pick(['The line\'s dead!', 'Hello? HELLO?', 'This phone\'s busted!'])); w.still = 0; w.toPhone = null; } G.reports.splice(G.reports.indexOf(r), 1); break; } }; }
 // ---------- profiles ----------
@@ -13078,14 +13080,14 @@ const HKC = { ped: '#00e5ff', cop: '#4f8cff', gang: '#ff5c8a', car: '#ffd23f', c
 const HKI = { ped: '👤', cop: '👮', gang: '☠', car: '🚗', copcar: '🚓', parked: '🔒', lamp: '💡', hydrant: '🚒', atm: '🏧', vend: '🥤', phone: '☎', light: '🚦', vent: '♨', cam: '📹', relay: '📡' };
 const hkPos = () => { const p = G.player; return p.car ? { x: p.car.x, y: p.car.y } : { x: p.x, y: p.y }; };
 function hkScan() { const o = hkPos(), d = activePhone(), R = d ? devStats(d).range : 0, R2 = R * R, out = [], add = (k, ob, x, y) => out.push({ k, o: ob, x, y });
-  if (!R || G.scene) return out; const peds = G.peds.filter(q => !q.dead && !q.isPlayer && !q.remote && !q.inside && !q.ko && dist2(q.x, q.y, o.x, o.y) < R2).sort((a, b) => dist2(a.x, a.y, o.x, o.y) - dist2(b.x, b.y, o.x, o.y)).slice(0, 14);
+  if (!R || G.scene) return out; const S = SIMPLE.hack, peds = G.peds.filter(q => !q.dead && !q.isPlayer && !q.remote && !q.inside && !q.ko && dist2(q.x, q.y, o.x, o.y) < R2).sort((a, b) => dist2(a.x, a.y, o.x, o.y) - dist2(b.x, b.y, o.x, o.y)).slice(0, S ? 8 : 14);
   for (const q of peds) add(q.role === 'cop' ? 'cop' : q.gang ? 'gang' : 'ped', q);
   for (const c of G.cars) { if (c.dead || c === pCar() || c.remote || c.owned || c.d.boat || dist2(c.x, c.y, o.x, o.y) > R2) continue; add(c.driver ? (isCopCar(c) ? 'copcar' : 'car') : 'parked', c); }
-  for (const p of propsNear(o.x, o.y, R)) { if (dist2(p.x, p.y, o.x, o.y) > R2) continue; if (p.t === 'lamp' && !p.down) add('lamp', p); else if (p.t === 'hydrant') add('hydrant', p); else if (p.t === 'atm') add('atm', p); else if (p.t === 'vend') add('vend', p); }
-  for (const ph of W.phones || []) if (dist2(ph.x, ph.y, o.x, o.y) < R2) add('phone', ph);
+  for (const p of propsNear(o.x, o.y, R)) { if (dist2(p.x, p.y, o.x, o.y) > R2) continue; if (p.t === 'lamp' && !p.down) add('lamp', p); else if (p.t === 'hydrant') add('hydrant', p); else if (p.t === 'atm') { if (!(S && p.hkT > G.t)) add('atm', p); } else if (p.t === 'vend') { if (!(S && p.hkT > G.t)) add('vend', p); } }
+  if (!S) for (const ph of W.phones || []) if (dist2(ph.x, ph.y, o.x, o.y) < R2) add('phone', ph);
   for (let j = 1; j < NR - 1; j++) for (let i = 1; i < NR - 1; i++) { if (!hasLight(i, j)) continue; const x = roadCX(i), y = roadCY(j); if (dist2(x, y, o.x, o.y) < R2) add('light', { i, j, x, y }); }
-  for (const v of W.vents || []) if (dist2(v.x, v.y, o.x, o.y) < R2) add('vent', v); for (const cm of W.cams || []) if (dist2(cm.x, cm.y, o.x, o.y) < R2) add('cam', cm); for (const rl of W.relays || []) if (dist2(rl.x, rl.y, o.x, o.y) < R2 * 1.5) add('relay', rl);
-  const cap = { lamp: 6, light: 4, cam: 4, hydrant: 3, atm: 3, vend: 2, phone: 2, vent: 3, parked: 5, car: 6, copcar: 4 }, cnt = {}; return out.map(t => [t, dist2(t.o.x !== undefined ? t.o.x : t.x, t.o.y !== undefined ? t.o.y : t.y, o.x, o.y)]).sort((a, b) => a[1] - b[1]).filter(([t]) => (cnt[t.k] = (cnt[t.k] || 0) + 1) <= (cap[t.k] || 99)).map(a => a[0]); }
+  for (const v of W.vents || []) if (dist2(v.x, v.y, o.x, o.y) < R2 && !(S && v.cd > G.t)) add('vent', v); if (!S) { for (const cm of W.cams || []) if (dist2(cm.x, cm.y, o.x, o.y) < R2) add('cam', cm); for (const rl of W.relays || []) if (dist2(rl.x, rl.y, o.x, o.y) < R2 * 1.5) add('relay', rl); }
+  const cap = S ? { lamp: 3, light: 2, hydrant: 2, atm: 2, vend: 1, vent: 2, parked: 4, car: 5, copcar: 4 } : { lamp: 6, light: 4, cam: 4, hydrant: 3, atm: 3, vend: 2, phone: 2, vent: 3, parked: 5, car: 6, copcar: 4 }, cnt = {}; return out.map(t => [t, dist2(t.o.x !== undefined ? t.o.x : t.x, t.o.y !== undefined ? t.o.y : t.y, o.x, o.y)]).sort((a, b) => a[1] - b[1]).filter(([t]) => (cnt[t.k] = (cnt[t.k] || 0) + 1) <= (cap[t.k] || 99)).map(a => a[0]); }
 const hX = t => t.o.x !== undefined ? t.o.x : t.x, hY = t => t.o.y !== undefined ? t.o.y : t.y;
 // what you can do to a target: [id, label, battery, upload seconds, needs relay?]
 function hkActs(t) { const o = t.o, A = [], S = (k, ...a) => { if (hasSk(k)) A.push(a); }, d = activePhone();
@@ -13105,17 +13107,17 @@ function hkActs(t) { const o = t.o, A = [], S = (k, ...a) => { if (hasSk(k)) A.p
     case 'relay': A.push(['relay', HKS().nodes[o.d] ? '✔ Relay is yours' : '📡 Break into the relay', 0, 0]); break; }
   return A; }
 // ---------- hack mode ----------
-function toggleHack() { if (G.mode !== 'play' || G.scene) return; const d = activePhone(); if (!d) return toast('You need a phone'); G.hkOn = !G.hkOn; G.hkSel = null; Snd.play(G.hkOn ? 'beep' : 'ui'); if (G.hkOn) { G.hkT = 0; G.hkList = hkScan(); if (!HKS().seen) { HKS().seen = 1; msg('📡 Profiler on. Tap anything highlighted to profile it and hack it. Battery recharges over time — faster in a car or at home.', '#00e5ff'); } } }
+function toggleHack() { if (G.mode !== 'play' || G.scene) return; const d = activePhone(); if (!d) return toast('You need a phone'); G.hkOn = !G.hkOn; G.hkSel = null; Snd.play(G.hkOn ? 'beep' : 'ui'); if (G.hkOn) { G.hkT = 0; G.hkList = hkScan(); if (!HKS().seen) { HKS().seen = 1; msg(SIMPLE.hack ? '📡 Hack mode: tap anything highlighted to hack it. You have three charges; they refill on their own.' : '📡 Profiler on. Tap anything highlighted to profile it and hack it. Battery recharges over time — faster in a car or at home.', '#00e5ff'); } } }
 function hkScreen(x, y) { const c = G.cam; return [(x - c.x) * c.z + VW / 2, (y - c.y) * c.z + VH / 2]; }
 function hackTap(x, y) { if (!G.hkOn || G.scene || G.mode !== 'play') return false; if (Input.btnAt && Input.btnAt(x, y)) return false; const sc = G.hkSc || 1; let best = null, bd = (42 * sc) ** 2;
   for (const t of G.hkList || []) { const [sx, sy] = hkScreen(hX(t), hY(t)), d = (sx - x) ** 2 + (sy - 26 - y) ** 2; if (d < bd) { bd = d; best = t; } }
-  if (!best) { G.hkSel = null; return false; } G.hkSel = best; Snd.play('ui'); if (best.k === 'ped' || best.k === 'gang' || best.k === 'cop') profileOf(best.o); return true; }
+  if (!best) { G.hkSel = null; return false; } if (SIMPLE.hack) { G.hkSel = null; hkQuick(best); return true; } G.hkSel = best; Snd.play('ui'); if (best.k === 'ped' || best.k === 'gang' || best.k === 'cop') profileOf(best.o); return true; }
 function hkStart(t, a) { const [id, , cost, up, relay] = a, d = activePhone(), ch = phoneCharge(), st = devStats(d);
   if (id === 'relay') return relayHack(t.o); if (relay && !relayOK(hX(t), hY(t))) { Snd.play('bad'); return toast('🔒 ' + (DISTRICTS[districtAt(hX(t), hY(t))] || {}).name + '\'s CityNet relay is locked. Find the 📡 tower and break in first.'); }
   if (id === 'unlock' && carTier(t.o) >= 3 && !d.adds.exploit) { Snd.play('bad'); return toast('High-end locks need an exploit suite on your phone (Byte Depot).'); }
   const need = cost === 99 ? Math.max(3, ch.max) : cost; if (ch.n < need) { Snd.play('bad'); return toast(cost === 99 ? 'Blackout needs a full battery (at least 3).' : '🔋 Not enough battery — it recharges over time.'); }
   if (G.hkUp) return; d.chg -= need; G.hkUp = { t: 0, need: up * clamp(2.4 / Math.max(.5, st.speed), .25, 1.7) * (1 - SKM.hack * .45), tgt: t, id }; Snd.play('beep'); devWear(d, .002); }
-function hkDone(U) { const t = U.tgt, o = t.o, id = U.id, d = activePhone(), quiet = () => { if (d.adds.ghost) return; const cop = G.peds.find(q => !q.dead && q.role === 'cop' && dist2(q.x, q.y, G.player.x, G.player.y) < 260 * 260 && seesPlayer(q, 260)); if (cop) { pedSay(cop, 'Hey — what are you doing with that phone?'); crime(.3, 'Hacking'); } }, loud = (s, l) => crime(s, l);
+function hkDone(U) { const t = U.tgt, o = t.o, id = U.id, d = activePhone(), quiet = () => { if (d.adds.ghost || SIMPLE.hack) return; const cop = G.peds.find(q => !q.dead && q.role === 'cop' && dist2(q.x, q.y, G.player.x, G.player.y) < 260 * 260 && seesPlayer(q, 260)); if (cop) { pedSay(cop, 'Hey — what are you doing with that phone?'); crime(.3, 'Hacking'); } }, loud = (s, l) => crime(s, l);
   let xp = 4; HKS().n++;
   switch (id) {
     case 'skim': { const P = profileOf(o); G.bank += P.bal; o.skimmed = 1; msg('💸 Skimmed ' + money(P.bal) + ' from ' + o.name + ' → your bank.', '#2ecc71'); Snd.play('cash'); P.bal = 0; quiet(); xp = 6; break; }
@@ -13144,7 +13146,7 @@ function steamBlast(v) { Snd.play('boom', v.x, v.y); for (let i = 0; i < 26; i++
 // ---------- relay towers: the node puzzle ----------
 function relayHack(rl) { const H = HKS(), dn = (DISTRICTS[rl.d] || {}).name || rl.d; if (H.nodes[rl.d]) return toast('📡 ' + dn + ' relay is already yours.'); const p = hkPos(); if (dist2(p.x, p.y, rl.x, rl.y) > 130 * 130) return toast('Get right up to the relay box to break in.');
   hackPuzzle(rl.lvl, devStats(activePhone()), ok => { if (!ok) { Snd.play('bad'); return toast('Connection dropped. Try again.'); } H.nodes[rl.d] = 1; hkXP(40); G.big = { text: 'RELAY HACKED', col: '#00e5ff', t: 3, sub: dn + ' — lights, steam pipes, cameras and streetlights are yours', small: 1 }; Snd.play('mission'); doSave(true); }); }
-{ const _mp = mapPOIs; mapPOIs = function () { const out = _mp(); try { for (const rl of W.relays || []) out.push({ x: rl.x, y: rl.y, c: HKS().nodes[rl.d] ? '#00e5ff' : '#7a8794', ic: '📡', r: 5, n: (DISTRICTS[rl.d] || {}).name + ' relay' + (HKS().nodes[rl.d] ? ' (hacked)' : ''), pr: 4 }); } catch (e) { } return out; }; }
+{ const _mp = mapPOIs; mapPOIs = function () { const out = _mp(); if (SIMPLE.hack) return out; try { for (const rl of W.relays || []) out.push({ x: rl.x, y: rl.y, c: HKS().nodes[rl.d] ? '#00e5ff' : '#7a8794', ic: '📡', r: 5, n: (DISTRICTS[rl.d] || {}).name + ' relay' + (HKS().nodes[rl.d] ? ' (hacked)' : ''), pr: 4 }); } catch (e) { } return out; }; }
 // node-routing puzzle: rotate the tiles to carry the signal from the left port to the right port before time runs out
 function hackPuzzle(level, st, cb) { let ov = document.getElementById('hackov'); if (!ov) { ov = document.createElement('div'); ov.id = 'hackov'; ov.innerHTML = '<canvas width="480" height="540"></canvas>'; document.body.appendChild(ov); }
   const cv = ov.querySelector('canvas'), g = cv.getContext('2d'), n = clamp(3 + Math.ceil(level / 2), 4, 6), r0 = Math.floor(Math.random() * n), r1 = Math.floor(Math.random() * n), cell = 420 / n, ox = 30, oy = 80;
@@ -13176,24 +13178,25 @@ function focusNow() { const ch = phoneCharge(), d = activePhone(); if (G.focusT 
 // ---------- drawing: world icons ----------
 { const _df = drawFx; drawFx = function () { _df(); if (G.scene) return; const g = ctx;
   for (const v of W.vents || []) if (inView(v.x, v.y, 30)) { g.fillStyle = '#2b2f35'; g.beginPath(); g.arc(v.x, v.y, 11, 0, TAU); g.fill(); g.strokeStyle = '#474d55'; g.lineWidth = 2; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(v.x - 8, v.y + i * 4); g.lineTo(v.x + 8, v.y + i * 4); g.stroke(); } if (Math.random() < .03) spawnFx('smoke', v.x, v.y); }
-  for (const rl of W.relays || []) if (inView(rl.x, rl.y, 60)) { const own = HKS().nodes[rl.d]; g.fillStyle = '#37474f'; g.fillRect(rl.x - 13, rl.y - 10, 26, 22); g.fillStyle = '#263238'; g.fillRect(rl.x - 2, rl.y - 46, 4, 38); g.strokeStyle = own ? '#00e5ff' : '#90a4ae'; g.lineWidth = 2; for (let k = 1; k <= 3; k++) { g.globalAlpha = (Math.sin(G.t * 3 - k) + 1) / 2; g.beginPath(); g.arc(rl.x, rl.y - 46, k * 7, -2.4, -.7); g.stroke(); } g.globalAlpha = 1; g.fillStyle = own ? '#00e5ff' : Math.sin(G.t * 6) > 0 ? '#ff4d4d' : '#5a1010'; g.fillRect(rl.x - 8, rl.y - 4, 5, 5); }
-  for (const cm of W.cams || []) if (inView(cm.x, cm.y, 30)) { g.fillStyle = '#cfd8dc'; g.save(); g.translate(cm.x, cm.y); g.rotate(Math.atan2(cm.fy, cm.fx)); g.fillRect(-4, -4, 12, 8); g.fillStyle = cm.off > G.t ? '#555' : (Math.sin(G.t * 4) > 0 ? '#ff1744' : '#600'); g.fillRect(6, -1.5, 3, 3); g.restore(); }
+  if (!SIMPLE.hack) for (const rl of W.relays || []) if (inView(rl.x, rl.y, 60)) { const own = HKS().nodes[rl.d]; g.fillStyle = '#37474f'; g.fillRect(rl.x - 13, rl.y - 10, 26, 22); g.fillStyle = '#263238'; g.fillRect(rl.x - 2, rl.y - 46, 4, 38); g.strokeStyle = own ? '#00e5ff' : '#90a4ae'; g.lineWidth = 2; for (let k = 1; k <= 3; k++) { g.globalAlpha = (Math.sin(G.t * 3 - k) + 1) / 2; g.beginPath(); g.arc(rl.x, rl.y - 46, k * 7, -2.4, -.7); g.stroke(); } g.globalAlpha = 1; g.fillStyle = own ? '#00e5ff' : Math.sin(G.t * 6) > 0 ? '#ff4d4d' : '#5a1010'; g.fillRect(rl.x - 8, rl.y - 4, 5, 5); }
+  if (!SIMPLE.police) for (const cm of W.cams || []) if (inView(cm.x, cm.y, 30)) { g.fillStyle = '#cfd8dc'; g.save(); g.translate(cm.x, cm.y); g.rotate(Math.atan2(cm.fy, cm.fx)); g.fillRect(-4, -4, 12, 8); g.fillStyle = cm.off > G.t ? '#555' : (Math.sin(G.t * 4) > 0 ? '#ff1744' : '#600'); g.fillRect(6, -1.5, 3, 3); g.restore(); }
+  if (G.hkZap && G.hkZap.t > 0) { const Z = G.hkZap, o = hkPos(); Z.t -= 1 / 60; g.strokeStyle = 'rgba(0,229,255,' + clamp(Z.t * 3, 0, 1) + ')'; g.lineWidth = 3 / G.cam.z; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(Z.x, Z.y); g.stroke(); g.beginPath(); g.arc(Z.x, Z.y, (30 - Z.t * 50) / G.cam.z, 0, TAU); g.stroke(); }
   if (!G.hkOn) return; const o = hkPos(), d = activePhone(), R = devStats(d).range, z = G.cam.z;
   g.strokeStyle = 'rgba(0,229,255,.25)'; g.lineWidth = 2 / z; g.setLineDash([10 / z, 8 / z]); g.beginPath(); g.arc(o.x, o.y, R, 0, TAU); g.stroke(); g.setLineDash([]);
-  for (const t of G.hkList || []) { const x = hX(t), y = hY(t) - 26 / z, sel = G.hkSel && G.hkSel.o === t.o, s = (sel ? 15 : 11) / z, col = HKC[t.k], locked = (t.k === 'light' || t.k === 'vent' || t.k === 'cam' || t.k === 'lamp' || t.k === 'hydrant') && !relayOK(x, y);
+  for (const t of G.hkList || []) { const x = hX(t), y = hY(t) - 26 / z, sel = G.hkSel && G.hkSel.o === t.o, s = (sel ? 15 : 11) / z, col = HKC[t.k], locked = !SIMPLE.hack && (t.k === 'light' || t.k === 'vent' || t.k === 'cam' || t.k === 'lamp' || t.k === 'hydrant') && !relayOK(x, y);
     g.globalAlpha = locked ? .45 : .9; g.fillStyle = 'rgba(5,15,25,.8)'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.fill(); g.strokeStyle = col; g.lineWidth = (sel ? 3 : 1.6) / z; g.stroke();
-    g.font = `${(sel ? 13 : 10) / z}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(locked ? '🔒' : HKI[t.k], x, y + .5 / z); g.globalAlpha = 1;
+    g.font = `${(sel ? 13 : 10) / z}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(locked ? '🔒' : SIMPLE.hack ? (hkOne(t) || [0, HKI[t.k]])[1] : HKI[t.k], x, y + .5 / z); g.globalAlpha = 1;
     if (sel) { const bx = hX(t), by = hY(t), b = 22 / z; g.strokeStyle = col; g.lineWidth = 2.5 / z; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(bx + sx * b, by + sy * b * .5); g.lineTo(bx + sx * b, by + sy * b); g.lineTo(bx + sx * b * .5, by + sy * b); g.stroke(); } } }
   const U = G.hkUp; if (U) { const x = hX(U.tgt), y = hY(U.tgt); g.strokeStyle = '#00e5ff'; g.lineWidth = 4 / z; g.beginPath(); g.arc(x, y, 28 / z, -Math.PI / 2, -Math.PI / 2 + TAU * U.t / U.need); g.stroke(); g.strokeStyle = 'rgba(0,229,255,.5)'; g.lineWidth = 1.5 / z; g.setLineDash([4 / z, 4 / z]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(x, y); g.stroke(); g.setLineDash([]); } }; }
 // ---------- drawing: HUD (button, battery, profile card) ----------
 { const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; G.hkSc = sc; if (G.mode !== 'play' || !p || p.dead || G.scene || G.surrender || !G.save.dev) return; const d = activePhone(); if (!d) return;
-  const g = ctx, ch = phoneCharge(), H = HKS();
+  const g = ctx, ch = SIMPLE.hack ? { n: hkCharges(), max: HK_MAX } : phoneCharge(), H = HKS();
   hudPill({ k: 'hack', pri: 20, label: '📡 HACK', on: !!G.hkOn, col: '#00e5ff', fn: toggleHack, pips: { n: ch.n, max: Math.min(ch.max, 8) } });
-  if (G.hkOn) { if (H.sk.focus) hudPill({ k: 'hack', pri: 30, label: G.focusT > 0 ? '⏱ ' + G.focusT.toFixed(1) : '⏱ FOCUS', on: G.focusT > 0, col: '#ffd23f', fn: focusNow }); hudPill({ k: 'hack', pri: 35, label: H.pts ? '🧠 ' + H.pts : '🧠', on: false, col: H.pts ? '#ffd23f' : '#9fb3c2', fn: () => Panel.open('hacksk') }); }
+  if (G.hkOn && !SIMPLE.hack) { if (H.sk.focus) hudPill({ k: 'hack', pri: 30, label: G.focusT > 0 ? '⏱ ' + G.focusT.toFixed(1) : '⏱ FOCUS', on: G.focusT > 0, col: '#ffd23f', fn: focusNow }); hudPill({ k: 'hack', pri: 35, label: H.pts ? '🧠 ' + H.pts : '🧠', on: false, col: H.pts ? '#ffd23f' : '#9fb3c2', fn: () => Panel.open('hacksk') }); }
   if (G.focusT > 0) { g.fillStyle = 'rgba(0,40,60,.18)'; g.fillRect(0, 0, VW, VH); }
   if (G.jamT > G.t) hudLine('📻 RADIO JAMMED ' + Math.ceil(G.jamT - G.t), '#4f8cff', 13 * sc);
   if (!G.hkOn) return; g.strokeStyle = 'rgba(0,229,255,.35)'; g.lineWidth = 6 * sc; g.strokeRect(3 * sc, 3 * sc, VW - 6 * sc, VH - 6 * sc);
-  const t = G.hkSel; if (!t) { const s = 'PROFILER — tap a highlighted target'; g.font = `${12 * sc}px Bungee, Impact, sans-serif`; hudPrompt(g.measureText(s).width + 16, 20 * sc, (x, y, w) => txt(s, x + w / 2, y + 10 * sc, 12 * sc, '#00e5ff', 'center'), 45); return; }
+  const t = G.hkSel; if (!t || SIMPLE.hack) { const s = SIMPLE.hack ? 'HACK — tap a highlighted target' : 'PROFILER — tap a highlighted target'; g.font = `${12 * sc}px Bungee, Impact, sans-serif`; hudPrompt(g.measureText(s).width + 16, 20 * sc, (x, y, w) => txt(s, x + w / 2, y + 10 * sc, 12 * sc, '#00e5ff', 'center'), 45); return; }
   if (G.bi) return; // busy with a lock: the bar takes the space
   const acts = hkActs(t); let lines = [];
   if (t.k === 'ped' || t.k === 'gang' || t.k === 'cop') { const P = profileOf(t.o); lines = [[t.o.name, '#fff', 14], [P.job + ' · income ' + P.inc, '#9fdfff', 11], [P.line, '#ffd23f', 11], [P.bal && !t.o.skimmed ? 'Bank: ' + money(P.bal) + ' skimmable' : 'Bank: nothing worth taking', '#9fb3c2', 10.5]]; }
@@ -14201,6 +14204,37 @@ function shPropOwner(id) { id = String(id); for (const e of shPeers()) { if (typ
     if (typeof e.s.owg === 'string') for (const part of e.s.owg.split(';')) { const [n, l] = part.split(':'); if (l && l.split(',').includes(id)) return n + ' (away)'; } }
   if (isWorldHost()) { shGuestOwn(); for (const part of SH.owgS.split(';')) { const [n, l] = part.split(':'); if (l && l.split(',').includes(id)) return n + ' (away)'; } } return null; }
 { const _b = buyProperty; buyProperty = function (r) { if (Net.room && r && !LIFE().own[r.id]) { const who = shPropOwner(r.id); if (who) { toast(who + ' already owns this'); return false; } } return _b.apply(this, arguments); }; }
+
+// ================= STREAMLINED RULES =================
+// Three systems run in a cut-down form. Nothing is removed from saves, and the full code is still here:
+// set a flag to 0 to get that system's full version back.
+//  police — stars, witnesses phoning it in (☎), surrender, bribes, sneak + takedown. Off: outfit/car descriptions,
+//           payphone runs, neighbourhood memory, security cameras, light-based visibility, two kinds of heat.
+//  hack   — turn on HACK, tap a highlighted target, it happens. Three charges that refill. Off: profile cards,
+//           the skill tree, relay towers and their puzzle, upload time, battery from phone parts, focus.
+//  quiet  — the city still polices itself and gangs still feud, but none of it puts messages on your screen,
+//           and it happens far less often (traffic stops especially).
+const SIMPLE = { police: 1, hack: 1, quiet: 1 };
+// hack charges
+const HK_MAX = 3, HK_REFILL = 6;
+function hkCharges() { if (G.hkChg === undefined) G.hkChg = HK_MAX; return G.hkChg; }
+{ const _u = update; update = function (dt) { _u(dt); if (!SIMPLE.hack || G.mode !== 'play') return; if (hkCharges() < HK_MAX) { G.hkChgT = (G.hkChgT || 0) + dt; if (G.hkChgT >= HK_REFILL) { G.hkChgT = 0; G.hkChg++; } } else G.hkChgT = 0; }; }
+// the one thing a tap does to each kind of target: [action id, icon]
+function hkOne(t) { const o = t.o;
+  switch (t.k) {
+    case 'ped': case 'gang': { const P = profileOf(o); return P.bal && !o.skimmed ? ['skim', '💸'] : ['ring', '📳']; }
+    case 'cop': return stars() > 0 ? ['jam', '📻'] : ['ring', '📳'];
+    case 'car': case 'copcar': return ['stall', '🛑'];
+    case 'parked': return o.wired ? ['alarm', '🚨'] : ['unlock', '🔓'];
+    case 'lamp': return ['lamp', '💡'];
+    case 'hydrant': return ['burst', '🚒'];
+    case 'atm': return ['atm', '🏧'];
+    case 'vend': return ['vend', '🥤'];
+    case 'light': return ['green', '🚦'];
+    case 'vent': return ['steam', '♨'];
+  } return null; }
+function hkQuick(t) { const a = hkOne(t); if (!a) return; if (hkCharges() < 1) { Snd.play('bad'); return toast('📡 Recharging…'); }
+  G.hkChg--; G.hkZap = { x: hX(t), y: hY(t), t: .35 }; Snd.play('beep'); try { hkDone({ tgt: t, id: a[0] }); } catch (e) { console.error('hack', e); } G.hkList = hkScan(); }
 
 </script>
 </body>

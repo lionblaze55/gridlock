@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.04 — Streamlined: simpler police, simpler hacking, a quiet city
+Three systems now run in a cut-down form. Nothing is removed from saves; the switches are at the top of `src/zz_simple.js` (set one to 0 to get that system's full version back).
+- **Police.** What's left: wanted stars, witnesses phoning it in (the ☎ countdown), surrender, bribes, and sneak with takedown.
+  - Gone: outfit and car descriptions ("Dispatch: suspect wearing…", OUTFIT DESCRIBED, HOT CAR), witnesses running to payphones, neighbourhood memory (KNOWN AROUND HERE), and security cameras reporting you.
+  - Sneaking is one rule: people notice you from 40% closer. Light, bushes and standing still no longer matter, and the SNEAK pill just says SNEAKING.
+  - One kind of heat. Stars are gold again, the POLICE / SWAT RESPONSE tags are gone, and SWAT shows up from 3 stars whatever you did.
+- **Hacking.** Turn on HACK and tap a highlighted target; the hack happens at once. Each marker shows what the tap will do.
+  - People: skim their bank if they have money, otherwise ring their phone to distract them. Cops: jam the radio when you're wanted. Moving cars: kill the engine. Parked cars: unlock and start. Also streetlights, traffic lights, hydrants, ATMs, vending machines and steam pipes.
+  - Three charges, one back every 6 seconds, shown on the HACK pill.
+  - Gone: profile cards with action menus, the hacking skill tree and hacker levels, relay towers and their puzzle, upload time, battery size from phone parts, Focus, remote steering, mass skim and blackouts. Cops no longer react to you using the phone.
+  - Computer hacking at a desk (gigs, darknet, trace) is unchanged.
+- **Quiet city.** Background events no longer put messages on your screen: traffic stops, arrests, raids, body investigations, gang supply runs and rumours, and "it's starting to rain".
+  - They also happen far less. In a 10-minute test: traffic stops 4 → 1, police cruisers sent to incidents 9–12 → 3–4, on-screen messages 15 → 2.
+  - Traffic stops now happen at most once every 7–12 minutes, and only when a patrol car itself sees a crash or a hit-and-run. No invented speeders, no patrols called in.
+  - Gang beatdowns and police raids are about three times rarer.
+  - Messages about things that happen to you or because of you are unchanged.
+
 ## 2.03 — Quieter phone, calmer police, clean slate after a bust
 - **Marketplace pings no longer flood the screen.** A listing priced well under its value drew a new buyer every few seconds, each with its own on-screen message. In a 10-minute test with six cars listed (three of them cheap) that was 571 phone messages; it is now 13.
   - Buyers never write more often than about every 25 seconds per listing, however low the price.

@@ -1,0 +1,30 @@
+// ================= STREAMLINED RULES =================
+// Three systems run in a cut-down form. Nothing is removed from saves, and the full code is still here:
+// set a flag to 0 to get that system's full version back.
+//  police — stars, witnesses phoning it in (☎), surrender, bribes, sneak + takedown. Off: outfit/car descriptions,
+//           payphone runs, neighbourhood memory, security cameras, light-based visibility, two kinds of heat.
+//  hack   — turn on HACK, tap a highlighted target, it happens. Three charges that refill. Off: profile cards,
+//           the skill tree, relay towers and their puzzle, upload time, battery from phone parts, focus.
+//  quiet  — the city still polices itself and gangs still feud, but none of it puts messages on your screen,
+//           and it happens far less often (traffic stops especially).
+const SIMPLE = { police: 1, hack: 1, quiet: 1 };
+// hack charges
+const HK_MAX = 3, HK_REFILL = 6;
+function hkCharges() { if (G.hkChg === undefined) G.hkChg = HK_MAX; return G.hkChg; }
+{ const _u = update; update = function (dt) { _u(dt); if (!SIMPLE.hack || G.mode !== 'play') return; if (hkCharges() < HK_MAX) { G.hkChgT = (G.hkChgT || 0) + dt; if (G.hkChgT >= HK_REFILL) { G.hkChgT = 0; G.hkChg++; } } else G.hkChgT = 0; }; }
+// the one thing a tap does to each kind of target: [action id, icon]
+function hkOne(t) { const o = t.o;
+  switch (t.k) {
+    case 'ped': case 'gang': { const P = profileOf(o); return P.bal && !o.skimmed ? ['skim', '💸'] : ['ring', '📳']; }
+    case 'cop': return stars() > 0 ? ['jam', '📻'] : ['ring', '📳'];
+    case 'car': case 'copcar': return ['stall', '🛑'];
+    case 'parked': return o.wired ? ['alarm', '🚨'] : ['unlock', '🔓'];
+    case 'lamp': return ['lamp', '💡'];
+    case 'hydrant': return ['burst', '🚒'];
+    case 'atm': return ['atm', '🏧'];
+    case 'vend': return ['vend', '🥤'];
+    case 'light': return ['green', '🚦'];
+    case 'vent': return ['steam', '♨'];
+  } return null; }
+function hkQuick(t) { const a = hkOne(t); if (!a) return; if (hkCharges() < 1) { Snd.play('bad'); return toast('📡 Recharging…'); }
+  G.hkChg--; G.hkZap = { x: hX(t), y: hY(t), t: .35 }; Snd.play('beep'); try { hkDone({ tgt: t, id: a[0] }); } catch (e) { console.error('hack', e); } G.hkList = hkScan(); }

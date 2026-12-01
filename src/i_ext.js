@@ -9,7 +9,7 @@ function ambientColor(dk) {
 }
 function updateWorldTime(dt) {
   const before = G.tod; G.tod += dt * 24 / 1200; if (G.tod >= 24) { G.tod -= 24; G.day++; newDay(); }
-  const w = G.weather; w.t -= dt; if (w.t <= 0) { w.t = rnd(140, 320); w.target = G.settings.weather !== 0 && Math.random() < .3 ? rnd(.6, 1) : 0; if (w.target > 0 && G.mode === 'play' && !G.scene) msg('It\'s starting to rain.', '#9fc5e8'); }
+  const w = G.weather; w.t -= dt; if (w.t <= 0) { w.t = rnd(140, 320); w.target = G.settings.weather !== 0 && Math.random() < .3 ? rnd(.6, 1) : 0; if (w.target > 0 && G.mode === 'play' && !G.scene && !SIMPLE.quiet) msg('It\'s starting to rain.', '#9fc5e8'); }
   if (G.settings.weather === 0) w.target = 0;
   w.rain += clamp(w.target - w.rain, -dt / 8, dt / 8);
 }

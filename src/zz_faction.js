@@ -52,10 +52,10 @@ function convoyDue(g) { const F = FAC()[g], H = HIDE[g], p = G.player, px = G.sc
     if (to && from) { const tr = facCar(pick(['boxtruck', 'van', 'panelvan']), from, g); tr.convoy = 1; tr.facMax = 360; tr.facGoal = () => [to.x, to.y, 120];
       const eb = { x: from.x - Math.cos(from.a) * 90, y: from.y - Math.sin(from.a) * 90, a: from.a }, es = facCar(pick(['suv', 'bruiser', 'sedan']), eb, g); es.escort = 1; es.facMax = 420; es.facGoal = () => tr.dead ? null : [tr.x - Math.cos(tr.a) * 80, tr.y - Math.sin(tr.a) * 80, 50];
       FACX.conv.push({ g, tr, es, to, t0: G.t, cargo: pick(['guns', 'guns', 'drugs']) });
-      if (facGangAt(px, py) === g || dist2(px, py, from.x, from.y) < 1800 * 1800) msg('🚚 A ' + GANGS[g].name + ' supply truck is on its way to their hideout. Hit it and they\'ll feel it.', GANGS[g].col); return; } }
+      if (facGangAt(px, py) === g || dist2(px, py, from.x, from.y) < 1800 * 1800) if (!SIMPLE.quiet) msg('🚚 A ' + GANGS[g].name + ' supply truck is on its way to their hideout. Hit it and they\'ll feel it.', GANGS[g].col); return; } }
   // simulated far away
   const R = facRivals(g).filter(r => FAC()[r]), jack = R.length && Math.random() < .2 ? pick(R) : null;
-  if (jack) { FAC()[jack].sup = Math.min(100, FAC()[jack].sup + 15); const w = F.war; w[jack] = (w[jack] || 0) + 1; if (facGangAt(px, py) === g || facGangAt(px, py) === jack) msg('📰 Word on the street: the ' + GANGS[jack].name + ' jacked a ' + GANGS[g].name + ' shipment.', '#9fc5e8'); }
+  if (jack) { FAC()[jack].sup = Math.min(100, FAC()[jack].sup + 15); const w = F.war; w[jack] = (w[jack] || 0) + 1; if (facGangAt(px, py) === g || facGangAt(px, py) === jack) if (!SIMPLE.quiet) msg('📰 Word on the street: the ' + GANGS[jack].name + ' jacked a ' + GANGS[g].name + ' shipment.', '#9fc5e8'); }
   else F.sup = Math.min(100, F.sup + rnd(25, 35)); }
 function convoyHit(C, how) { if (C.hit) return; C.hit = 1; const g = C.g, F = FAC()[g], p = G.player; F.sup = Math.max(0, F.sup - 25); F.hunt = Math.min(6, F.hunt + 2.2); repAdd(g, -20); G.gangAggro[g] = Math.max(G.gangAggro[g] || 0, 90);
   const tr = C.tr; if (C.es && !C.es.dead && C.es.driver) facUnloadCar(C.es, 3, 1, p);

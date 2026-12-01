@@ -18,13 +18,13 @@ const DESC_LIFE = 480;
 const descLive = () => G.desc && (stars() > 0 || G.t - G.desc.t < DESC_LIFE);
 const matchCar = () => { const D = G.desc, c = pCar(); return !!(D && D.car && c && c === D.car && c.color === D.carColor); };
 const matchShirt = () => !!(G.desc && G.desc.shirt && G.player.shirt === G.desc.shirt);
-function fileDesc(look, how) { if (!look) return; const old = G.desc; G.desc = { car: look.car, carColor: look.car && look.car.color, carTxt: look.carTxt, shirt: look.shirt, shirtTxt: look.shirtTxt, t: G.t };
+function fileDesc(look, how) { if (!look || SIMPLE.police) return; const old = G.desc; G.desc = { car: look.car, carColor: look.car && look.car.color, carTxt: look.carTxt, shirt: look.shirt, shirtTxt: look.shirtTxt, t: G.t };
   const bits = []; if (look.car) bits.push('in a ' + look.carTxt); if (look.shirtTxt) bits.push('wearing ' + look.shirtTxt); if (bits.length && !(old && old.carTxt === G.desc.carTxt && old.shirt === G.desc.shirt && G.t - old.t < 30)) msg('📻 Dispatch: suspect ' + bits.join(', ') + '.', '#7fdbff'); }
 
 // ---------- witnesses carry a description, and some run for a payphone ----------
 { const _rc = reportCrime; reportCrime = function (st, label, how, forcedWho) { const n0 = G.reports.length, r = _rc(st, label, how, forcedWho); const R = G.reports[G.reports.length - 1];
   if (G.reports.length > n0 && R) { R.look = lookNow(); memAdd(R.look);
-    const w = R.who; if (w instanceof Ped && !G.scene && !w.inside && W.phones.length && Math.random() < .5) { const ph = W.phones.slice().sort((a, b) => dist2(a.x, a.y, w.x, w.y) - dist2(b.x, b.y, w.x, w.y))[0];
+    const w = R.who; if (!SIMPLE.police && w instanceof Ped && !G.scene && !w.inside && W.phones.length && Math.random() < .5) { const ph = W.phones.slice().sort((a, b) => dist2(a.x, a.y, w.x, w.y) - dist2(b.x, b.y, w.x, w.y))[0];
       if (ph && dist2(ph.x, ph.y, w.x, w.y) < 750 * 750) { R.phone = ph; R.t = G.t + 999; w.toPhone = ph; w.persist = 1; pedSay(w, pick(['Where\'s a phone?!', 'I need a phone!', 'Somebody call the cops — I\'ll find a phone!'])); } } }
   return r; }; }
 { const _rt = reportTick; reportTick = function () { const before = G.reports.slice(); _rt(); for (const r of before) if (!G.reports.includes(r) && !(r.who && r.who.dead) && r.look && !G.player.dead) fileDesc(r.look, 'witness');
@@ -39,9 +39,9 @@ function fileDesc(look, how) { if (!look) return; const old = G.desc; G.desc = {
 
 // ---------- neighbourhood memory ----------
 const MEM = () => G.save.mem || (G.save.mem = {});
-function memAdd(look) { const p = G.player, x = G.scene ? G.outPos.x : p.x, y = G.scene ? G.outPos.y : p.y, d = districtAt(x, y), M = MEM(), m = M[d] || (M[d] = { car: {}, shirt: {}, t: 0 }); m.t = Date.now();
+function memAdd(look) { if (SIMPLE.police) return; const p = G.player, x = G.scene ? G.outPos.x : p.x, y = G.scene ? G.outPos.y : p.y, d = districtAt(x, y), M = MEM(), m = M[d] || (M[d] = { car: {}, shirt: {}, t: 0 }); m.t = Date.now();
   if (look.carKey) m.car[look.carKey] = (m.car[look.carKey] || 0) + 1; if (look.shirt) m.shirt[look.shirt] = (m.shirt[look.shirt] || 0) + 1; }
-function knownHere() { const p = G.player; if (G.scene) return null; const m = MEM()[districtAt(p.x, p.y)]; if (!m) return null; const c = pCar(), ck = carKey(c);
+function knownHere() { const p = G.player; if (G.scene || SIMPLE.police) return null; const m = MEM()[districtAt(p.x, p.y)]; if (!m) return null; const c = pCar(), ck = carKey(c);
   if (ck && (m.car[ck] || 0) >= 3) return 'car'; if ((m.shirt[p.shirt] || 0) >= 3 && !c) return 'shirt'; return null; }
 
 // ---------- the tick: recognition, cooling off, laying low ----------

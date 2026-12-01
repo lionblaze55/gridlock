@@ -14,7 +14,7 @@ function playerLit() { const p = G.player; if (G.scene) return 1; const dk = dar
   for (const pr of propsNear(p.x, p.y, 175)) if (pr.t === 'lamp' && !pr.down && !lampOff(pr)) return 1 - dk * .15;
   for (const c of G.cars) if (c.driver && !c.dead && dist2(c.x, c.y, p.x, p.y) < 160 * 160) return 1 - dk * .25;
   return 1 - dk * .62; }
-function playerVis() { const p = G.player; if (!p || p.car) return 1; let v = playerLit(); if (p.sneak) v *= .6;
+function playerVis() { const p = G.player; if (!p || p.car) return 1; if (SIMPLE.police) return p.sneak ? .6 : 1; let v = playerLit(); if (p.sneak) v *= .6;
   const mv = Math.hypot(Input.mx || 0, Input.my || 0); if (mv < .1) v *= .85; else if (Input.sprint && !p.sneak) v *= 1.12;
   if (!G.scene && propsNear(p.x, p.y, 42).some(pr => (pr.t === 'bush' || pr.t === 'tree' || pr.t === 'palm' || pr.t === 'dumpster') && !pr.down)) v *= .68;
   return clamp(v, .18, 1.15); }
@@ -72,6 +72,7 @@ function koTick() { const peds = G.scene ? G.scene.peds : G.peds; for (const q o
 // ---------- HUD: SNEAK, TAKEDOWN and the eye meter ----------
 { const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; if (G.mode !== 'play' || !p || p.dead || p.car || G.surrender) return;
   // sneaking: the pill itself shows how visible you are
-  if (p.sneak) { const v = playerVis(), lv = v < .45 ? 0 : v < .75 ? 1 : 2; hudPill({ k: 'stealth', pri: 10, label: '🥷 ' + ['HIDDEN', 'DIM', 'EXPOSED'][lv], on: true, col: ['#7fff9f', '#ffd23f', '#ff6b6b'][lv], fn: toggleSneak }); }
+  if (p.sneak && SIMPLE.police) hudPill({ k: 'stealth', pri: 10, label: '🥷 SNEAKING', on: true, col: '#7fff9f', fn: toggleSneak });
+  else if (p.sneak) { const v = playerVis(), lv = v < .45 ? 0 : v < .75 ? 1 : 2; hudPill({ k: 'stealth', pri: 10, label: '🥷 ' + ['HIDDEN', 'DIM', 'EXPOSED'][lv], on: true, col: ['#7fff9f', '#ffd23f', '#ff6b6b'][lv], fn: toggleSneak }); }
   else hudPill({ k: 'stealth', pri: 10, label: '🥷 SNEAK', on: false, col: '#9b8cff', fn: toggleSneak });
   if (takedownTarget()) hudPill({ k: 'stealth', pri: 40, label: '✋ TAKEDOWN', on: true, col: '#ff9f43', fn: takedownNow }); }; }

@@ -5,7 +5,7 @@
 //    and the police chopper only joins at 5★ when it's tactical.
 // Gangs don't care about the law: they care about what happens on their turf in front of their people.
 const TAC_RE = /gunfire|shots|murder|killing|armed robbery|explos|rocket|grenade|tank|heavy weapon|assaulting an officer|cop/i;
-const heatTac = () => (G.heatT || 0) >= 1 && (G.heatT || 0) >= G.heat * .4;
+const heatTac = () => SIMPLE.police ? stars() >= 3 : (G.heatT || 0) >= 1 && (G.heatT || 0) >= G.heat * .4;
 function swatOdds(st, car) { if (!heatTac()) return st >= 5 ? .1 : 0; return st >= 4 ? (car ? .5 : .55) : st >= 2 ? (car ? .3 : .35) : 0; }
 { const _c = crime; crime = function (sev, label) { const h0 = G.heat, p = G.player; const r = _c(sev, label); const dh = Math.max(0, G.heat - h0);
   if (dh > 0) { if (TAC_RE.test(label || '') || (!label && sev >= 1.5)) G.heatT = Math.min(5.99, (G.heatT || 0) + dh); else G.heatL = Math.min(5.99, (G.heatL || 0) + dh); }
@@ -25,7 +25,7 @@ function copCorrupt(q) { if (q.corrupt === undefined) q.corrupt = q.role === 'co
 // ---------- HUD: what kind of heat, and who else is hunting you ----------
 // the tags shown with the wanted stars: who is after you, and whether your description is out
 function threatLines() { const lines = [];
-  if (stars() > 0) lines.push(heatTac() ? ['🛡 SWAT RESPONSE', STAR_TAC] : ['🚓 POLICE', STAR_LOCAL]);
+  if (stars() > 0 && !SIMPLE.police) lines.push(heatTac() ? ['🛡 SWAT RESPONSE', STAR_TAC] : ['🚓 POLICE', STAR_LOCAL]);
   if (typeof FAC === 'function') { const F = FAC(); for (const g in F) if (F[g].hunt >= 1.5 || (G.gangAggro[g] || 0) > 0) lines.push(['☠ ' + GANGS[g].name, GANGS[g].col === '#111' ? '#ccc' : GANGS[g].col]); }
   if (typeof descLines === 'function') lines.push(...descLines());
   return lines; }
@@ -34,4 +34,4 @@ function threatLines() { const lines = [];
 // One scale: the number of stars is how hard the city is coming for you. The colour of the whole row says who:
 // blue = police only (local heat), red = it's gone tactical and SWAT is cleared to roll.
 const STAR_LOCAL = '#4fa3ff', STAR_TAC = '#ff4d4d';
-function starCol() { return heatTac() ? STAR_TAC : STAR_LOCAL; }
+function starCol() { return SIMPLE.police ? '#f2c230' : heatTac() ? STAR_TAC : STAR_LOCAL; }
