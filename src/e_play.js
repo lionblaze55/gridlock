@@ -296,8 +296,15 @@ function offerGangJob(q) {
     hud() { return `${this.count}/${this.need} ${R.name}`; } };
   say(q.name, `You want work? The ${R.name} have been stepping on our turf. Take out three of them. You'll find 'em around ${DISTRICTS[blk.d].name}. Pays ${money(m.reward)}.`, [{ t: 'I\'m in', c: 'y', f: () => { startMission(m); G.gangAggro[rival] = 999; } }, { t: 'No thanks' }]);
 }
+// a spot in a traffic lane some way off, with the direction a car there should face
+function randLaneSpot(minD, maxD) { const p = G.player;
+  for (let i = 0; i < 300; i++) { const ang = rnd(0, TAU), r = rnd(minD, maxD), x = p.x + Math.cos(ang) * r, y = p.y + Math.sin(ang) * r, tx = Math.floor(x / T), ty = Math.floor(y / T);
+    if (!inMap(tx, ty) || tileAt(tx, ty) !== TILE.ROAD) continue; const vc = isRoadCol(tx), hr = isRoadRow(ty); if (vc === hr) continue; const lane = Math.random() < .5 ? 0 : 1, o = laneOff(lane); let dir, cx, cy;
+    if (vc) { dir = Math.random() < .5 ? 1 : 3; cx = roadCX(Math.round((tx - 2) / RSP)) + (dir === 1 ? -o : o); cy = y; } else { dir = Math.random() < .5 ? 0 : 2; cy = roadCY(Math.round((ty - 2) / RSP)) + (dir === 0 ? o : -o); cx = x; }
+    if (G.cars.some(c => dist2(c.x, c.y, cx, cy) < 110 * 110)) continue; return { x: cx, y: cy, dir, lane }; }
+  return null; }
 function genMission(boss) {
-  const p = G.player, k = pick(['courier', 'jack', 'hit', 'taxi', 'smash', 'courier', 'jack']);
+  const p = G.player, pool = ['courier', 'jack', 'hit', 'taxi', 'smash', 'collect', 'getaway', 'torch', 'chase'].filter(x => x !== G.lastJob), k = pick(pool); G.lastJob = k; // never the same kind twice in a row
   if (k === 'courier') {
     const a = randStreetPoint(700, 1600), b = randStreetPoint(1600, 3200);
     const d = dist(a.x, a.y, b.x, b.y), tl = Math.round(25 + d / 230);
@@ -334,6 +341,49 @@ function genMission(boss) {
         if (this.stage === 2) { this.timer -= dt; this.target = { x: this.drop.x, y: this.drop.y, label: 'Destination' }; if (dist2(c.x, c.y, this.drop.x, this.drop.y) < 80 * 80 && c.spd < 70) { this.fares++; const tip = rint(60, 200) + Math.round(Math.max(0, this.timer) * 5); addCash(tip); msg(`Fare complete! Tip: ${money(tip)}  (${this.fares}/3)`, '#2ecc71'); if (this.fares >= 3) completeMission(); else { this.stage = 0; this.timer = undefined; } } else if (this.timer <= 0) failMission('Too slow — your fare jumped out.'); }
       },
       hud() { const c = pCar(); if (!c || c.type !== 'taxi') return 'Get in a taxi'; return this.stage === 2 ? 'Drive your fare' : 'Pick up a fare  (' + this.fares + '/3)'; }, cleanup() { if (this.cab) this.cab.missionCar = 0; if (this.fp) this.fp.persist = 0; } };
+  }
+  if (k === 'collect') {
+    const stops = [randStreetPoint(500, 1100), randStreetPoint(1100, 2000), randStreetPoint(1600, 2800)]; let d = 0, lx = p.x, ly = p.y; for (const s of stops) { d += dist(lx, ly, s.x, s.y); lx = s.x; ly = s.y; } const tl = Math.round(45 + d / 200);
+    return { title: 'Collections', pitch: `"Three places owe me this week's envelope. I'll mark them one at a time — you've got ${tl} seconds for the lot."`, reward: 700 + Math.round(d / 5 / 50) * 50, stops, n: 0, timer: tl,
+      target: { x: stops[0].x, y: stops[0].y, label: 'Envelope 1' }, icon: 'package',
+      update(dt) { if (G.scene) return; this.timer -= dt; const o = pCar() || G.player, s = this.stops[this.n];
+        if (dist2(o.x, o.y, s.x, s.y) < 55 * 55) { this.n++; Snd.play('pickup'); if (this.n >= 3) return completeMission(); this.timer += 8; msg('Envelope ' + this.n + ' of 3. Next one\'s marked.', '#f2c230'); const q = this.stops[this.n]; this.target = { x: q.x, y: q.y, label: 'Envelope ' + (this.n + 1) }; }
+        else if (this.timer <= 0) failMission('Too slow. They spent it.'); },
+      hud() { return 'Collect the envelopes  (' + this.n + '/3)'; } };
+  }
+  if (k === 'getaway') {
+    const a = randStreetPoint(600, 1400), b = randStreetPoint(1800, 3200);
+    return { title: 'Getaway Driver', pitch: '"My guy just pulled a job and needs a ride. Pick him up in a car, shake the cops, and drop him at the safehouse."', reward: 1700, a, b, stage: 0,
+      target: { x: a.x, y: a.y, label: 'Pickup' },
+      init() { const q = new Ped(a.x, a.y, { shirt: '#222', extra: { persist: 1 } }); q.state = 'idle'; q.still = 1; G.peds.push(q); this.q = q; },
+      update() { const c = pCar(), q = this.q;
+        if (this.stage === 0) { if (q.dead) return failMission('Your passenger didn\'t make it.'); this.target = { x: q.x, y: q.y, label: 'Pickup' };
+          if (c && !G.scene && dist2(c.x, c.y, q.x, q.y) < 80 * 80 && c.spd < 50) { const i = G.peds.indexOf(q); if (i >= 0) G.peds.splice(i, 1); this.stage = 1; G.heat = Math.max(G.heat, 2.4); G.lastSeen = G.t; markSeen(); G.starFlash = 1.5; Snd.play('starup'); msg('"Go, go, go! They\'re right behind me!"', '#f2c230'); this.target = { x: this.b.x, y: this.b.y, label: 'Safehouse' }; } return; }
+        this.target = { x: this.b.x, y: this.b.y, label: 'Safehouse' };
+        if (c && dist2(c.x, c.y, this.b.x, this.b.y) < 80 * 80 && c.spd < 70) { if (stars() > 0) { if (G.t - (this.tipT || -9) > 4) { this.tipT = G.t; toast('Lose the cops first'); } } else completeMission(); } },
+      hud() { return this.stage === 0 ? 'Pick up the crew member — in a car' : !pCar() ? 'Get back in a car' : stars() > 0 ? 'Lose the cops' : 'Drop him at the safehouse'; }, cleanup() { if (this.q) this.q.persist = 0; } };
+  }
+  if (k === 'torch') {
+    const type = pick(['sedan', 'muscle', 'sports', 'pickup']), spot = randStreetPoint(900, 2200, TILE.ROAD), own = randName();
+    return { title: 'Send a Message', pitch: `"${own} thinks he can skip a payment. Wreck his ${CAR_TYPES[type].name} — it's marked. A couple of his boys keep an eye on it."`, reward: 1500,
+      init() { const c = new Car(type, spot.x, spot.y, rint(0, 3) * Math.PI / 2); c.ai = { mode: 'parked' }; c.missionCar = 1; c.persist = 1; G.cars.push(c); this.car = c; this.hp0 = c.hp; this.gs = [];
+        for (let i = 0; i < 2; i++) { const g = new Ped(spot.x + rnd(-70, 70), spot.y + rnd(-70, 70), { shirt: '#111', extra: { persist: 1, weapon: WI.pistol, hp: 90 } }); g.state = 'idle'; G.peds.push(g); this.gs.push(g); }
+        this.target = { x: c.x, y: c.y, label: own.split(' ')[0] + '\'s car' }; },
+      update() { const c = this.car, pl = G.player; if (c.dead) return completeMission(); this.target = { x: c.x, y: c.y, label: 'Wreck it' };
+        if (!G.scene && (dist2(pl.x, pl.y, c.x, c.y) < 200 * 200 || c.hp < this.hp0 - 1)) for (const g of this.gs) if (!g.dead && g.state !== 'fight' && g.state !== 'flee') { g.state = 'fight'; g.target = pl; g.timer = 40; } },
+      hud() { return 'Wreck the ' + CAR_TYPES[type].name; }, cleanup() { if (this.car) { this.car.missionCar = 0; this.car.persist = 0; } for (const g of this.gs || []) g.persist = 0; } };
+  }
+  if (k === 'chase') {
+    const s = randLaneSpot(700, 1500);
+    if (s) { const type = pick(['sedan', 'muscle', 'sports', 'van']), name = randName();
+      return { title: 'Run Him Down', pitch: `"${name} is skipping town with my money in a ${CAR_TYPES[type].name}. Stop that car — ram it, shoot it, pull him out, I don't care. Just don't let him get away."`, reward: 1900,
+        init() { const c = new Car(type, s.x, s.y, s.dir * Math.PI / 2); c.driver = { role: 'civ', name, skin: pick(SKIN), shirt: pick(SHIRT) }; makeTrafficAI(c, s.dir, s.lane); c.missionCar = 1; c.persist = 1; G.cars.push(c); this.car = c; this.hp0 = c.hp; this.target = { x: c.x, y: c.y, label: name.split(' ')[0] }; },
+        update(dt) { const c = this.car, o = pCar() || G.player;
+          if (c.dead || pCar() === c || !c.driver || c.hp < this.hp0 * .35) { if (!c.dead && pCar() !== c) { c.driver = null; c.ai = { mode: 'parked' }; c.abandoned = G.t; } return completeMission(); }
+          this.target = { x: c.x, y: c.y, label: 'Stop him' }; const d2 = dist2(o.x, o.y, c.x, c.y);
+          if (!this.run && d2 < 420 * 420) { this.run = 1; this.timer = 150; c.horn = .6; msg('He\'s spotted you — he\'s running!', '#f2c230'); }
+          if (this.run) { if (c.ai && c.ai.mode === 'traffic') c.ai.cruise = Math.min(560, ((c.st && c.st.max) || 500) * .85); this.timer -= dt; if (this.timer <= 0 || d2 > 3400 * 3400) failMission('He got away.'); } },
+        hud() { return this.run ? 'Stop the ' + CAR_TYPES[type].name : 'Find the ' + CAR_TYPES[type].name; }, cleanup() { if (this.car) { this.car.missionCar = 0; this.car.persist = 0; } } }; }
   }
   return { title: 'Demolition Derby', pitch: '"An insurance thing. I need 4 cars wrecked in 90 seconds. Any cars. Get creative."', reward: 1200, count: 0, timer: 90,
     update(dt) { this.timer -= dt; if (this.timer <= 0) failMission('Out of time.'); }, onWreck() { this.count++; msg('Wrecked: ' + this.count + '/4', '#f39c12'); if (this.count >= 4) completeMission(); }, hud() { return `Wreck cars: ${this.count}/4`; } };

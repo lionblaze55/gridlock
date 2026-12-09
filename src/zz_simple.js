@@ -7,7 +7,8 @@
 //           the skill tree, relay towers and their puzzle, upload time, battery from phone parts, focus.
 //  quiet  — the city still polices itself and gangs still feud, but none of it puts messages on your screen,
 //           and it happens far less often (traffic stops especially).
-const SIMPLE = { police: 1, hack: 1, quiet: 1 };
+//  guns   — guns never misfire, however worn.
+const SIMPLE = { police: 1, hack: 1, quiet: 1, guns: 1 };
 // hack charges
 const HK_REFILL = 6;
 function hkMax() { let n = 3; try { const d = G.save && activePhone(); if (d) n = devStats(d).charges; } catch (e) { } return clamp(n | 0, 3, 8); }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.06 — Less friction, more jobs
+The four changes proposed in the 2.05 look-over.
+- **Ordinary parked cars just start.** Walk up, get in, drive. The lock dialog, lock-picking and the hotwire timing game now only apply to expensive cars (worth $9,000 and up). Hacking a parked car still unlocks those in one tap.
+- **Guns never misfire.** Wear still shows as condition and affects resale value, but a worn gun fires every time. (A pistol used to start misfiring after about 500 shots and reach 20% by 2,000.)
+- **Four new payphone jobs,** making nine, and you never get the same kind twice in a row:
+  - **Collections** — pick up three envelopes around town against the clock; each pickup adds a few seconds.
+  - **Getaway Driver** — collect a crew member in a car, which puts two stars on you, then lose the cops and drop him at the safehouse.
+  - **Send a Message** — wreck a marked car while two armed men guard it.
+  - **Run Him Down** — find a man driving off with the boss's money. He runs when he spots you; ram, shoot or jack his car within two and a half minutes.
+- **Stray police fire passes you by.** A cop shooting at somebody else can no longer hit you with a bullet meant for them.
+
 ## 2.05 — Look-over: bugs and leftovers
 Found with a bot playing a fresh save for 45 game minutes, a sweep of every building interior (52 kinds, 1,083 item uses) and a click-through of every menu panel.
 - **Fixed: people hit by a car could freeze up.** Someone run over by another driver tried to "fight" the driver and their AI crashed every frame after that. They now run from the car.

@@ -124,7 +124,7 @@ function coreBench(H, P, id, shop) { const k = P.cslot.slice(2), c = gcond(id), 
         H.btn(fc ? '⚡ Fix · ' + money(fc) : 'Fix — not needed', () => { if (!payAny(fc)) return Snd.play('bad'); r.c = 1; Snd.play('ratchet'); doSave(true); }, '', !fc || !canPay(fc)),
         H.btn('🗑 Scrap · +' + money(sv), () => { addCash(sv); R.splice(R.indexOf(r), 1); Snd.play('grinder'); done(); }, 'r')] }; }
   const cv = H.mk('canvas', 'cfgpv'); cv.width = 360; cv.height = 150; drawGunPreview(cv, id, G.wmods[id] || {});
-  cfgRender(H, { title: gName(id) + ' · ' + (gMissAny(c) ? 'missing parts — won\'t fire' : condWord2(gcAvg(id)) + ' ' + pct(gcAvg(id)) + ' · misfire ' + Math.round(misfireChance(id) * 100) + '%'), top: cv, bars: barsEl(gunStats(id)), slotTitle: 'Core parts & attachment slots', selSlot: P.cslot, onSlot: s => { P.cslot = s; P.copt = null; P.pv = null; },
+  cfgRender(H, { title: gName(id) + ' · ' + (gMissAny(c) ? 'missing parts — won\'t fire' : condWord2(gcAvg(id)) + ' ' + pct(gcAvg(id)) + (SIMPLE.guns ? '' : ' · misfire ' + Math.round(misfireChance(id) * 100) + '%')), top: cv, bars: barsEl(gunStats(id)), slotTitle: 'Core parts & attachment slots', selSlot: P.cslot, onSlot: s => { P.cslot = s; P.copt = null; P.pv = null; },
     slots: coreSlots(id).concat(attTiles(id, !shop)), opts, selOpt: sel, onOpt: o => { P.copt = o; }, card }); }
 // an empty core slot shows as empty, and the gun won't fire
 { const _cs = coreSlots; coreSlots = function (id) { const c = gcond(id); return _cs(id).map(t => { const k = t.key.slice(2); if (gMiss(c, k)) { t.empty = 1; t.badge = 'NONE'; t.badgeCls = ''; delete t.cond; } return t; }); }; }

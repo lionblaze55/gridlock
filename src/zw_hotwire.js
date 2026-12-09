@@ -3,6 +3,7 @@ const carTier = c => { const v = CARVAL[c.type] || 400; return v >= 30000 ? 3 : 
 const needsBreakIn = c => c && !c.dead && !c.driver && !c.owned && !c.deadIgn && !c.remote && !c.d.pedal && !c.wired && !(c.ai && c.ai.mode === 'traffic');
 function tryEnterCar(c) {
   if (!needsBreakIn(c)) return enterCar(c);
+  if (carTier(c) < 2) { c.locked = 0; c.wired = 1; return enterCar(c); } // beaters and regular cars: get in and go
   if (c.locked === undefined) c.locked = Math.random() < [.45, .6, .75, .92][carTier(c)] ? 1 : 0;
   if (!c.locked || c.d.two) return startWire(c);
   say(c.d.name, 'Locked. ' + ['Old and rusty.', 'A regular lock.', 'A decent lock — probably alarmed.', 'High-end. Alarm for sure.'][carTier(c)], [
