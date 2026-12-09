@@ -7,7 +7,7 @@ function towWreck(rec, name, why) { const r = wreckOf(rec);
   else { const g = homeGarages()[0], s = g && nearRoadSpot({ x: g.x, y: g.y }, 6); if (!s) return; const c = new Car(r.type, s[0], s[1], s[2]); applyMods(c, Object.assign({}, r.mods || {})); c.pc = r.pc; c.pcAvg = r.pcAvg; c.hp = c.st.hp * Math.max(.05, r.cond); c.owned = 1; c.persist = 1; c.legit = r.legit; c.gid = r.id; c.wasMine = 1; c.flat = 1; c.ai = { mode: 'parked' }; applyMods(c); G.cars.push(c); msg('🚛 ' + (why || 'Your wrecked ' + name + ' was towed home') + ' — your garages are full, so it\'s parked outside ' + garName(g.b) + '.', '#ff9f43'); }
   doSave(true); }
 { const _ft = fileClaim; fileClaim = function (c, wreck) { c.wasMine = 1; return _ft(c, wreck); }; }
-function loveTick(dt) { if ((G.lvT = (G.lvT || 0) - dt) > 0) return; G.lvT = .5; const p = pCar(); if (p && p.owned) p.wasMine = 1;
+function loveTick(dt) { if ((G.lvT = (G.lvT || 0) - dt) > 0) return; G.lvT = .5; const p = pCar(); if (p && p.owned && (p.gid || p.isRide || p.starter || p.legit)) p.wasMine = 1;
   for (const c of G.cars) { if (!(c.dead || c.gone) || c.claimed || !beloved(c)) continue; c.claimed = 1; if (c.isRide && G.save.ride) delete G.save.ride; ensurePC(c, c.type, .3); const rr = insRec(c, 0); rr.legit = c.legit ? 1 : 0; towWreck(rr, c.d.name, 'Your burnt-out ' + c.d.name + ' was towed home in pieces'); }
   slowFixTick(); }
 // dying away from an untitled car you love: it gets towed home as it is (titled ones already go through insurance)

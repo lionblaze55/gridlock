@@ -188,9 +188,11 @@ class Ped {
     if (kind !== 'fire') Snd.voice(n > 25 ? 'ow' : 'grunt', this.vp, this.x, this.y, .8); this.flash = .12;
     // reaction
     if (this.role === 'civ' || this.role === 'patron' || this.role === 'worker' || this.role === 'resident' || this.role === 'kid' || this.role === 'dancer' || this.role === 'teller' || this.role === 'nurse' || this.role === 'doctor' || this.role === 'patient' || this.role === 'prisoner' || this.role === 'clerk' && this.shop !== 'gun') {
-      if (by && (Math.random() < this.mood * .5 && this.role === 'civ')) { this.state = 'fight'; this.target = by; this.timer = 10; }
-      else { this.state = 'flee'; this.threat = by || { x: this.x + rnd(-1, 1), y: this.y + rnd(-1, 1) }; this.timer = 8; }
-    } else if (by) { this.state = 'fight'; this.target = by; this.timer = 20; }
+      // only a person can be fought back; a car (or its driver record) is something to run from
+      const foe = by && typeof by.hurt === 'function' ? by : null, thr = by && typeof by.x === 'number' ? by : { x: this.x + rnd(-1, 1), y: this.y + rnd(-1, 1) };
+      if (foe && (Math.random() < this.mood * .5 && this.role === 'civ')) { this.state = 'fight'; this.target = foe; this.timer = 10; }
+      else { this.state = 'flee'; this.threat = thr; this.timer = 8; }
+    } else if (by && typeof by.hurt === 'function') { this.state = 'fight'; this.target = by; this.timer = 20; }
   }
   die(by, kind) {
     this.dead = 1; this.hp = 0; this.state = 'dead'; this.deadT = 0; this.mvx = this.mvy = 0;
@@ -269,7 +271,7 @@ function updatePedAI0(p, dt) {
         else { p.fireCD -= dt; if (p.fireCD <= 0) { p.fireCD = rnd(.45, 1.1) / (WEAPONS[p.weapon].rate > 5 ? 3 : 1); npcShoot(p, a + rnd(-.1, .1)); } if (d < 120) { mx = -Math.sin(a); my = Math.cos(a); spd = 60; } }
       } else {
         if (d > 20) { const pa = pedSteer(p, tx, ty); mx = Math.cos(pa); my = Math.sin(pa); spd = 140; }
-        else { p.punchT -= dt; if (p.punchT <= 0) { p.punchT = .6; if (tg.isPlayer) tg.hurt(6, p, 'punch'); else tg.hurt(8, p, 'punch'); Snd.play('punch', p.x, p.y, .7); p.swing = .2; } }
+        else { p.punchT -= dt; if (p.punchT <= 0) { p.punchT = .6; if (typeof tg.hurt !== 'function') { p.state = p.inside ? 'idle' : 'walk'; p.target = null; break; } if (tg.isPlayer) tg.hurt(6, p, 'punch'); else tg.hurt(8, p, 'punch'); Snd.play('punch', p.x, p.y, .7); p.swing = .2; } }
       }
       break;
     }

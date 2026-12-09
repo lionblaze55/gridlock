@@ -28,7 +28,7 @@ const PART_PRICE = (f, k, t) => Math.round((f === 'pc' ? 1.4 : 1) * ({ cpu: 160,
 // add-ons (stack in the bin like gun attachments)
 const ADDONS = {
   vpn: { n: 'VPN chip', e: '🛡', f: 'both', price: 900, d: 'Routes everything through a chain of proxies: −40% trace from online crime and hacks.' },
-  exploit: { n: 'Exploit suite', e: '🧨', f: 'both', price: 2400, d: 'Zero-days for cars, ATMs, cop radios and traffic signals. Needed for the serious hacks.' },
+  exploit: { n: 'Exploit suite', e: '🧨', f: 'both', price: 2400, d: 'Zero-days for the serious computer hacks.' },
   amp: { n: 'Signal amplifier', e: '📶', f: 'phone', price: 650, d: '+40% hacking range in the field.' },
   oc: { n: 'Overclock firmware', e: '⚡', f: 'both', price: 800, d: '+30% speed — and a lot more heat. Bring cooling.' },
   scanner: { n: 'Police scanner', e: '🚨', f: 'phone', price: 1200, d: 'Listens to dispatch: police show on your minimap while it\'s your active phone.' },

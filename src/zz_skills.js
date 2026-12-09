@@ -9,7 +9,7 @@ const SKDEF = {
   aim: ['🎯', 'Aiming', 'Land shots with guns.', f => `Bullet spread −${Math.round(55 * f)}% · reload ${Math.round(35 * f)}% faster`],
   cook: ['🍳', 'Cooking', 'Cook at a kitchen and ship product from your labs.', f => `Lab output +${Math.round(30 * f)}% · bigger perfect zone when cooking`],
   bar: ['🤝', 'Bartering', 'Buy and sell in shops, with dealers, at the pawn shop and the chop shop.', f => `Buy ${Math.round(15 * f)}% cheaper · sell for ${Math.round(20 * f)}% more`],
-  hack: ['💻', 'Hacking', 'Hack anything — on the street or from a computer.', f => `Uploads ${Math.round(45 * f)}% faster · +${Math.round(50 * f)}% puzzle time · trace −${Math.round(30 * f)}%` + (f >= 1 ? ' · +2 battery' : f >= .5 ? ' · +1 battery' : '')],
+  hack: ['💻', 'Hacking', 'Hack anything — on the street or from a computer.', f => `Hack charges refill ${Math.round(45 * f)}% faster · skims pay +${Math.round(50 * f)}% · computer trace −${Math.round(30 * f)}%` + (f >= 1 ? ' · +2 charges' : f >= .5 ? ' · +1 charge' : '')],
   cha: ['😎', 'Charisma', 'Talk to people, finish jobs, bribe cops.', f => `Mission pay +${Math.round(25 * f)}% · rep gains +${Math.round(50 * f)}% · bribes +${Math.round(22 * f)}% likelier · ${Math.round(25 * f)}% of witnesses look away`],
   luck: ['🍀', 'Luck', 'Gamble, and live dangerously — it grows with every lucky break.', f => `${Math.round(12 * f)}% critical hits · ${Math.round(15 * f)}% lucky dodges · casino winnings +${Math.round(10 * f)}% · find cash in the street`] };
 const SK_MAX = 20, skNeed = l => Math.round(20 * Math.pow(1.22, l - 1));
@@ -20,7 +20,7 @@ const SKS = () => { const S = G.save; if (!S.sk) { S.sk = {}; for (const k in SK
 const skF = k => (SKS()[k].l - 1) / (SK_MAX - 1);
 function skSync() { if (!G.save) return; const S = SKS(); for (const k in SKDEF) SKM[k] = (S[k].l - 1) / (SK_MAX - 1); }
 function skGain(k, n) { if (!G.save || !SKDEF[k] || !(n > 0) || (typeof Net !== 'undefined' && Net.room && G.player && G.player.dead)) return; const s = SKS()[k]; if (s.l >= SK_MAX) return; s.x += n;
-  while (s.l < SK_MAX && s.x >= skNeed(s.l)) { s.x -= skNeed(s.l); s.l++; skSync(); const D = SKDEF[k]; msg(D[0] + ' ' + D[1] + ' is now level ' + s.l + (s.l === SK_MAX ? ' — MAXED!' : '') + ' · ' + D[3](skF(k)), '#ffd23f'); Snd.play('mission'); G.skFlash = { k, t: G.t }; }
+  while (s.l < SK_MAX && s.x >= skNeed(s.l)) { s.x -= skNeed(s.l); s.l++; skSync(); const D = SKDEF[k]; msg(D[0] + ' ' + D[1] + ' level ' + s.l + (s.l === SK_MAX ? ' — MAXED!' : ''), '#ffd23f'); Snd.play('mission'); G.skFlash = { k, t: G.t }; }
   if (s.l >= SK_MAX) s.x = 0; }
 // ---------- combat: aim, strength, luck ----------
 const SKF = { on: 0, crit: 0 };

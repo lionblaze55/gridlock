@@ -1596,9 +1596,11 @@ class Ped {
     if (kind !== 'fire') Snd.voice(n > 25 ? 'ow' : 'grunt', this.vp, this.x, this.y, .8); this.flash = .12;
     // reaction
     if (this.role === 'civ' || this.role === 'patron' || this.role === 'worker' || this.role === 'resident' || this.role === 'kid' || this.role === 'dancer' || this.role === 'teller' || this.role === 'nurse' || this.role === 'doctor' || this.role === 'patient' || this.role === 'prisoner' || this.role === 'clerk' && this.shop !== 'gun') {
-      if (by && (Math.random() < this.mood * .5 && this.role === 'civ')) { this.state = 'fight'; this.target = by; this.timer = 10; }
-      else { this.state = 'flee'; this.threat = by || { x: this.x + rnd(-1, 1), y: this.y + rnd(-1, 1) }; this.timer = 8; }
-    } else if (by) { this.state = 'fight'; this.target = by; this.timer = 20; }
+      // only a person can be fought back; a car (or its driver record) is something to run from
+      const foe = by && typeof by.hurt === 'function' ? by : null, thr = by && typeof by.x === 'number' ? by : { x: this.x + rnd(-1, 1), y: this.y + rnd(-1, 1) };
+      if (foe && (Math.random() < this.mood * .5 && this.role === 'civ')) { this.state = 'fight'; this.target = foe; this.timer = 10; }
+      else { this.state = 'flee'; this.threat = thr; this.timer = 8; }
+    } else if (by && typeof by.hurt === 'function') { this.state = 'fight'; this.target = by; this.timer = 20; }
   }
   die(by, kind) {
     this.dead = 1; this.hp = 0; this.state = 'dead'; this.deadT = 0; this.mvx = this.mvy = 0;
@@ -1677,7 +1679,7 @@ function updatePedAI0(p, dt) {
         else { p.fireCD -= dt; if (p.fireCD <= 0) { p.fireCD = rnd(.45, 1.1) / (WEAPONS[p.weapon].rate > 5 ? 3 : 1); npcShoot(p, a + rnd(-.1, .1)); } if (d < 120) { mx = -Math.sin(a); my = Math.cos(a); spd = 60; } }
       } else {
         if (d > 20) { const pa = pedSteer(p, tx, ty); mx = Math.cos(pa); my = Math.sin(pa); spd = 140; }
-        else { p.punchT -= dt; if (p.punchT <= 0) { p.punchT = .6; if (tg.isPlayer) tg.hurt(6, p, 'punch'); else tg.hurt(8, p, 'punch'); Snd.play('punch', p.x, p.y, .7); p.swing = .2; } }
+        else { p.punchT -= dt; if (p.punchT <= 0) { p.punchT = .6; if (typeof tg.hurt !== 'function') { p.state = p.inside ? 'idle' : 'walk'; p.target = null; break; } if (tg.isPlayer) tg.hurt(6, p, 'punch'); else tg.hurt(8, p, 'punch'); Snd.play('punch', p.x, p.y, .7); p.swing = .2; } }
       }
       break;
     }
@@ -9550,7 +9552,7 @@ function towWreck(rec, name, why) { const r = wreckOf(rec);
   else { const g = homeGarages()[0], s = g && nearRoadSpot({ x: g.x, y: g.y }, 6); if (!s) return; const c = new Car(r.type, s[0], s[1], s[2]); applyMods(c, Object.assign({}, r.mods || {})); c.pc = r.pc; c.pcAvg = r.pcAvg; c.hp = c.st.hp * Math.max(.05, r.cond); c.owned = 1; c.persist = 1; c.legit = r.legit; c.gid = r.id; c.wasMine = 1; c.flat = 1; c.ai = { mode: 'parked' }; applyMods(c); G.cars.push(c); msg('🚛 ' + (why || 'Your wrecked ' + name + ' was towed home') + ' — your garages are full, so it\'s parked outside ' + garName(g.b) + '.', '#ff9f43'); }
   doSave(true); }
 { const _ft = fileClaim; fileClaim = function (c, wreck) { c.wasMine = 1; return _ft(c, wreck); }; }
-function loveTick(dt) { if ((G.lvT = (G.lvT || 0) - dt) > 0) return; G.lvT = .5; const p = pCar(); if (p && p.owned) p.wasMine = 1;
+function loveTick(dt) { if ((G.lvT = (G.lvT || 0) - dt) > 0) return; G.lvT = .5; const p = pCar(); if (p && p.owned && (p.gid || p.isRide || p.starter || p.legit)) p.wasMine = 1;
   for (const c of G.cars) { if (!(c.dead || c.gone) || c.claimed || !beloved(c)) continue; c.claimed = 1; if (c.isRide && G.save.ride) delete G.save.ride; ensurePC(c, c.type, .3); const rr = insRec(c, 0); rr.legit = c.legit ? 1 : 0; towWreck(rr, c.d.name, 'Your burnt-out ' + c.d.name + ' was towed home in pieces'); }
   slowFixTick(); }
 // dying away from an untitled car you love: it gets towed home as it is (titled ones already go through insurance)
@@ -12725,7 +12727,7 @@ const PART_PRICE = (f, k, t) => Math.round((f === 'pc' ? 1.4 : 1) * ({ cpu: 160,
 // add-ons (stack in the bin like gun attachments)
 const ADDONS = {
   vpn: { n: 'VPN chip', e: '🛡', f: 'both', price: 900, d: 'Routes everything through a chain of proxies: −40% trace from online crime and hacks.' },
-  exploit: { n: 'Exploit suite', e: '🧨', f: 'both', price: 2400, d: 'Zero-days for cars, ATMs, cop radios and traffic signals. Needed for the serious hacks.' },
+  exploit: { n: 'Exploit suite', e: '🧨', f: 'both', price: 2400, d: 'Zero-days for the serious computer hacks.' },
   amp: { n: 'Signal amplifier', e: '📶', f: 'phone', price: 650, d: '+40% hacking range in the field.' },
   oc: { n: 'Overclock firmware', e: '⚡', f: 'both', price: 800, d: '+30% speed — and a lot more heat. Bring cooling.' },
   scanner: { n: 'Police scanner', e: '🚨', f: 'phone', price: 1200, d: 'Listens to dispatch: police show on your minimap while it\'s your active phone.' },
@@ -12921,7 +12923,7 @@ PMODES.tech = function (H) { const s = G.scene, D = DEV(), tab = this.tab || (th
   const row = (c, m) => { const M = DEV_MODELS[m], d = newDevice(m, 1); d.uid = -1; const st = devStats(d), have = D.list.filter(x => x.m === m).length; const r = H.row(c, '', M.n, M.tag + ' · ⚡' + st.power + ' · ' + (M.f === 'pc' ? 'cracking ' + st.crack.toFixed(1) + ' · ' : 'range ' + st.range + ' · ' + st.charges + ' charges · ') + M.add + ' add-on bay' + (M.add > 1 ? 's' : '') + (have ? ' · you own ' + have : ''), [H.btn('Buy ' + money(M.price), () => buyDev(m), 'y', !canPay(M.price))]); const ic = r && r.querySelector ? r.querySelector('.pe') : null; if (ic) { ic.textContent = ''; ic.appendChild(devIcon(d, 54)); } };
   if (tab === 'phone' || tab === 'pc') { const c = H.col(tab === 'phone' ? 'Phones — every one moddable' : 'Computers — laptops, desktops, all-in-ones, towers'); for (const m in DEV_MODELS) if (DEV_MODELS[m].f === tab) row(c, m);
     H.foot.appendChild(H.mk('span', 'pnote', 'Any part fits any model: a budget ' + (tab === 'phone' ? 'phone' : 'laptop') + ' with elite parts and enough cooling outruns a stock flagship. The Tech Bar fits parts on the spot.')); return; }
-  if (tab === 'parts') { const c = H.col('Add-ons'); for (const k in ADDONS) { const a = ADDONS[k]; H.row(c, a.e, a.n, money(a.price) + ' · ' + (a.f === 'both' ? 'phones & computers' : a.f === 'pc' ? 'computers' : 'phones') + ' — ' + a.d + ((D.adds[k] | 0) ? ' · in your bin ×' + D.adds[k] : ''), [H.btn('Buy', () => { if (!payAny(a.price)) return; addonAdd(k); Snd.play('cash'); doSave(true); }, 'y', !canPay(a.price))]); }
+  if (tab === 'parts') { const c = H.col('Add-ons'); for (const k in ADDONS) { if (k === 'ghost' && SIMPLE.hack) continue; const a = ADDONS[k]; H.row(c, a.e, a.n, money(a.price) + ' · ' + (a.f === 'both' ? 'phones & computers' : a.f === 'pc' ? 'computers' : 'phones') + ' — ' + a.d + ((D.adds[k] | 0) ? ' · in your bin ×' + D.adds[k] : ''), [H.btn('Buy', () => { if (!payAny(a.price)) return; addonAdd(k); Snd.play('cash'); doSave(true); }, 'y', !canPay(a.price))]); }
     const c2 = H.col('Parts — go to your parts bin'), [f, setF] = [this.pf || 'phone', v => { this.pf = v; }]; { const bar = H.mk('div', 'pbs'); bar.appendChild(H.btn('📱 Phone parts', () => setF('phone'), f === 'phone' ? 'on' : '')); bar.appendChild(H.btn('🖥 Computer parts', () => setF('pc'), f === 'pc' ? 'on' : '')); c2.appendChild(bar); }
     for (const k of DEV_SLOTS[f]) H.row(c2, SLOTE[k], devSlotName(f, k), [1, 2, 3, 4, 5, 6].map(t => TIERN[t] + ' ' + money(PART_PRICE(f, k, t))).join(' · '), [3, 5, 6].map(t => H.btn('T' + t, () => { if (!payAny(PART_PRICE(f, k, t))) return; binAdd(f, k, t, 1); Snd.play('cash'); doSave(true); }, '', !canPay(PART_PRICE(f, k, t)))));
     H.foot.appendChild(H.mk('span', 'pnote', 'Every tier is on the Tech Bar too, where they fit it for you. Loose parts wait in your bin at your office bench.')); return; }
@@ -12950,7 +12952,7 @@ function homeOffice(s) { const D = decorOf(s.b), need = ['pcdesk', 'ebench', 'sr
 const PCGIGS = [['data', '⌨', 'Data entry for a law firm', 0, 140, 105], ['web', '🌐', 'Build a website for a bakery', 16, 480, 250], ['video', '🎬', 'Edit a music video', 28, 950, 420], ['app', '🐞', 'Bug bounty for a fintech app', 40, 1900, 630], ['ai', '🤖', 'Train an AI model for a startup', 58, 4400, 1050]];
 const gigPay = (gg, pw) => Math.round(gg[4] * (.8 + pw / 200) / 10) * 10, gigDur = (gg, d) => Math.round(gg[5] / clamp(devStats(d).speed / 4, .7, 1.6));
 const DARK = [['phish', '🎣', 'Phishing blast', 'Spam a million inboxes and see who bites.', 0, 0, 120, 10], ['dumps', '💳', 'Buy & cash out card dumps', 'Pay $600 for a batch of stolen cards — some are dead, some are gold.', 0, 0, 120, 8], ['ransom', '🔒', 'Ransomware a business', 'Lock a company\'s files and name your price. Needs an exploit suite.', 1, 3, 480, 32], ['launder', '🪙', 'Launder cash through crypto', 'Turn dirty pocket cash into clean bank money, minus a cut.', 0, 0, 60, 4]];
-const NET = [['gang', '📻', 'Gang comms', 'Tap the crews\' phones: every hideout on your map and their next shipments.', 0, 2, 180, 8], ['corp', '🏢', 'Helix Labs data heist', 'Steal research data and sell it to a rival.', 0, 3, 360, 22], ['grid', '💡', 'City power grid', 'Black out the streetlights around you for three minutes. Night is yours.', 0, 3, 300, 14], ['lights', '🚦', 'Traffic control', 'Every signal near you goes green for a minute. Chaos.', 0, 2, 150, 10], ['police', '🚓', 'Police records', 'Wipe your description and what the neighborhoods remember. Takes the edge off a chase.', 1, 4, 240, 25], ['bank', '🏦', 'Varro Savings & Loan', 'Skim the corporate accounts. The biggest score — and the loudest.', 1, 5, 900, 55]];
+const NET = [['gang', '📻', 'Gang comms', 'Tap the crews\' phones: every hideout on your map and their next shipments.', 0, 2, 180, 8], ['corp', '🏢', 'Helix Labs data heist', 'Steal research data and sell it to a rival.', 0, 3, 360, 22], ['grid', '💡', 'City power grid', 'Black out the streetlights around you for three minutes. Night is yours.', 0, 3, 300, 14], ['lights', '🚦', 'Traffic control', 'Every signal near you goes green for a minute. Chaos.', 0, 2, 150, 10], ['police', '🚓', 'Police records', 'Wipe the open warrants on you: two wanted stars gone.', 1, 4, 240, 25], ['bank', '🏦', 'Varro Savings & Loan', 'Skim the corporate accounts. The biggest score — and the loudest.', 1, 5, 900, 55]];
 const pcCD = k => { const D = DEV(); D.cd = D.cd || {}; return Math.max(0, (D.cd[k] || 0) - (G.save.playT || G.t)); };
 const nowT = () => G.save.playT || G.t;
 { const _u = update; update = function (dt) { _u(dt); if (G.mode === 'play') G.save.playT = (G.save.playT || 0) + dt; }; }
@@ -12965,7 +12967,7 @@ function pcDo(d, kind, row) { const D = DEV(), st = devStats(d), k = row[0], pw 
     if (k === 'gang') { for (const g in HIDE) if (g !== '_done') facSeen()[g] = 1; const F = FAC(); for (const g in F) if (F[g]) F[g].convCD = Math.min(F[g].convCD || 999, rnd(15, 40)); return fin(true, 'You\'re in their group chats: every hideout is on your map, and their next supply runs leave soon — be near a hideout.'); }
     if (k === 'grid') { const o = G.scene ? G.outPos : G.player; let n = 0; for (const p of propsNear(o.x, o.y, 1400)) if (p.t === 'lamp') { p.hackOff = G.t + 180; n++; } return fin(true, 'Grid hacked: ' + n + ' streetlights around you are dark for three minutes.'); }
     if (k === 'lights') { lightHackArea(G.scene ? G.outPos : G.player, 1500, 'green', 60); return fin(true, 'Every signal around you is green. Drive carefully — nobody else will.'); }
-    if (k === 'police') { G.desc = null; G.save.mem = {}; let t = ''; if (stars() > 0) { G.heat = Math.max(0, G.heat - 1); t = ' Dispatch is confused — one star off.'; } return fin(true, 'Records wiped: no description on file, the neighborhoods forget your face.' + t); } };
+    if (k === 'police') { G.desc = null; G.save.mem = {}; const s0 = stars(); G.heat = Math.max(0, G.heat - 2); return fin(true, s0 > 0 ? 'Warrants wiped — ' + (s0 - stars()) + ' wanted star' + (s0 - stars() === 1 ? '' : 's') + ' gone.' : 'Records wiped. Nothing was open on you.'); } };
   if (row[5]) hackPuzzle(row[5], st, ok => { if (ok) run(); else fin(false, 'Locked out — they noticed the intrusion.'); }); else run(); }
 PMODES.pc = function (H) { const D = DEV(), P = this; let d = devOf(P.opt.uid); if (!d || !pcsHere().includes(d)) d = pcsHere()[0] || null; if (d) P.opt.uid = d.uid; const phone = activePhone();
   const tab = this.tab || (this.tab = d ? 'apps' : 'device'); const st = d ? devStats(d) : null;
@@ -12975,7 +12977,7 @@ PMODES.pc = function (H) { const D = DEV(), P = this; let d = devOf(P.opt.uid); 
   if (tab === 'market' && d) return marketTab.call(this, H);
   if (tab === 'device' || !d) { const c = H.col('Your phone'); if (phone) { const ps = devStats(phone), ch = phoneCharge(); H.row(c, '📱', phone.name || devName(phone), '⚡' + ps.power + ' · hack range ' + ps.range + ' · charges ' + ch.n + '/' + ch.max + (ps.heat > 1 ? ' · 🔥 throttled' : '') + ' · add-ons: ' + (Object.keys(phone.adds).filter(k => phone.adds[k]).map(k => ADDONS[k].n).join(', ') || 'none'), []); }
     { const t = H.mk('div', 'trbar'), b = H.mk('b'); b.style.width = Math.round(D.trace) + '%'; t.appendChild(b); c.appendChild(H.mk('div', 'lhint', '🛰 Cyber Crimes trace: ' + Math.round(D.trace) + '% — at 100% they find you. It cools off over time.')); c.appendChild(t); }
-    c.appendChild(H.mk('div', 'lhint', 'Hack mode: tap 📡 HACK on screen (or press U), then tap a phone, car, streetlight, hydrant, ATM, payphone, traffic light or cop car in range.'));
+    c.appendChild(H.mk('div', 'lhint', 'Hack mode: tap 📡 HACK on screen (or press U), then tap a person, car, streetlight, hydrant, ATM, traffic light or cop in range.'));
     const c2 = H.col('All your devices'); for (const x of D.list) H.row(c2, DEV_MODELS[x.m].f === 'pc' ? '🖥' : '📱', (x.name || devName(x)) + (D.active === x.uid ? ' · active' : ''), '⚡' + devPower(x) + ' · ' + locName(x.loc) + ' · ' + pct(devCond(x)), []);
     if (!d) c2.appendChild(H.mk('div', 'lhint', 'No computer here. Every home and office you own has a home office desk with your computers on it — or carry a laptop.')); return; }
   const scr2 = H.col(tab === 'apps' ? 'Desktop' : tab === 'gigs' ? 'Freelance gigs — legit money' : tab === 'dark' ? 'Darknet — crime online' : 'Network intrusion'); scr2.classList.add('pcscr');
@@ -13107,7 +13109,7 @@ function hkActs(t) { const o = t.o, A = [], S = (k, ...a) => { if (hasSk(k)) A.p
     case 'relay': A.push(['relay', HKS().nodes[o.d] ? '✔ Relay is yours' : '📡 Break into the relay', 0, 0]); break; }
   return A; }
 // ---------- hack mode ----------
-function toggleHack() { if (G.mode !== 'play' || G.scene) return; const d = activePhone(); if (!d) return toast('You need a phone'); G.hkOn = !G.hkOn; G.hkSel = null; Snd.play(G.hkOn ? 'beep' : 'ui'); if (G.hkOn) { G.hkT = 0; G.hkList = hkScan(); if (!HKS().seen) { HKS().seen = 1; msg(SIMPLE.hack ? '📡 Hack mode: tap anything highlighted to hack it. You have three charges; they refill on their own.' : '📡 Profiler on. Tap anything highlighted to profile it and hack it. Battery recharges over time — faster in a car or at home.', '#00e5ff'); } } }
+function toggleHack() { if (G.mode !== 'play' || G.scene) return; const d = activePhone(); if (!d) return toast('You need a phone'); G.hkOn = !G.hkOn; G.hkSel = null; Snd.play(G.hkOn ? 'beep' : 'ui'); if (G.hkOn) { G.hkT = 0; G.hkList = hkScan(); if (!HKS().seen) { HKS().seen = 1; msg(SIMPLE.hack ? '📡 Hack mode: tap anything highlighted to hack it. Each hack uses a charge; they refill on their own.' : '📡 Profiler on. Tap anything highlighted to profile it and hack it. Battery recharges over time — faster in a car or at home.', '#00e5ff'); } } }
 function hkScreen(x, y) { const c = G.cam; return [(x - c.x) * c.z + VW / 2, (y - c.y) * c.z + VH / 2]; }
 function hackTap(x, y) { if (!G.hkOn || G.scene || G.mode !== 'play') return false; if (Input.btnAt && Input.btnAt(x, y)) return false; const sc = G.hkSc || 1; let best = null, bd = (42 * sc) ** 2;
   for (const t of G.hkList || []) { const [sx, sy] = hkScreen(hX(t), hY(t)), d = (sx - x) ** 2 + (sy - 26 - y) ** 2; if (d < bd) { bd = d; best = t; } }
@@ -13120,7 +13122,7 @@ function hkStart(t, a) { const [id, , cost, up, relay] = a, d = activePhone(), c
 function hkDone(U) { const t = U.tgt, o = t.o, id = U.id, d = activePhone(), quiet = () => { if (d.adds.ghost || SIMPLE.hack) return; const cop = G.peds.find(q => !q.dead && q.role === 'cop' && dist2(q.x, q.y, G.player.x, G.player.y) < 260 * 260 && seesPlayer(q, 260)); if (cop) { pedSay(cop, 'Hey — what are you doing with that phone?'); crime(.3, 'Hacking'); } }, loud = (s, l) => crime(s, l);
   let xp = 4; HKS().n++;
   switch (id) {
-    case 'skim': { const P = profileOf(o); G.bank += P.bal; o.skimmed = 1; msg('💸 Skimmed ' + money(P.bal) + ' from ' + o.name + ' → your bank.', '#2ecc71'); Snd.play('cash'); P.bal = 0; quiet(); xp = 6; break; }
+    case 'skim': { const P = profileOf(o); if (SIMPLE.hack) P.bal = Math.round(P.bal * (1 + SKM.hack * .5)); G.bank += P.bal; o.skimmed = 1; msg('💸 Skimmed ' + money(P.bal) + ' from ' + o.name + ' → your bank.', '#2ecc71'); Snd.play('cash'); P.bal = 0; quiet(); xp = 6; break; }
     case 'mass': { let n = 0, v = 0; for (const x of G.hkList) if ((x.k === 'ped' || x.k === 'gang') && !x.o.skimmed) { const P = profileOf(x.o); if (P.bal) { v += P.bal; P.bal = 0; x.o.skimmed = 1; n++; } } G.bank += v; msg('📡 Mass skim: ' + n + ' phones, ' + money(v) + ' → your bank.', '#2ecc71'); if (v) Snd.play('cash'); xp = 5 + n * 2; quiet(); break; }
     case 'texts': { const P = profileOf(o); if (P.gang) { const g = P.gang, F = FAC()[g]; facSeen()[g] = 1; if (F) F.convCD = Math.min(F.convCD || 999, rnd(12, 30)); msg('💬 ' + o.name + ': "Truck\'s coming to the spot soon. Keep it quiet." — the ' + GANGS[g].name + ' hideout is on your map and a supply run is about to roll.', GANGS[g].col); xp = 8; } else msg('💬 ' + o.name + ': ' + pick(TEXTS), '#b388ff'); break; }
     case 'ring': { o.distT = G.t + 7; o.state = o.state === 'fight' ? o.state : 'idle'; o.timer = 4; o.sus = 0; pedSay(o, pick(['Hello? Hello?', 'Who is this?', 'Unknown number again…', 'Ugh, spam.'])); Snd.play('beep', o.x, o.y); xp = 3; break; }
@@ -13138,7 +13140,7 @@ function hkDone(U) { const t = U.tgt, o = t.o, id = U.id, d = activePhone(), qui
     case 'green': case 'red': { G.lhk = G.lhk || {}; G.lhk[o.i + ',' + o.j] = { m: id, until: G.t + (id === 'green' ? 9 : 14) }; Snd.play('beep', o.x, o.y); xp = 6; if (id === 'green') loud(.2, 'Hacking'); break; }
     case 'steam': { if (o.cd > G.t) { toast('That pipe needs to build pressure again.'); break; } o.cd = G.t + 60; steamBlast(o); loud(.6, 'Sabotage'); xp = 12; break; }
     case 'loop': { o.off = G.t + 120; Snd.play('beep', o.x, o.y); toast('📹 Camera feed looped for two minutes.'); xp = 4; break; } }
-  hkXP(xp); doSave(); }
+  hkXP(xp); doSave(true); }
 function steamBlast(v) { Snd.play('boom', v.x, v.y); for (let i = 0; i < 26; i++) spawnFx('smoke', v.x + rnd(-30, 30), v.y + rnd(-30, 30)); G.cam.shake = Math.max(G.cam.shake, 8); addDecal('scorch', v.x, v.y);
   for (const c of G.cars) { if (c.dead || c === pCar()) continue; const d = dist(c.x, c.y, v.x, v.y); if (d < 150) { const f = 1 - d / 150; c.vx += (c.x - v.x) / (d || 1) * 900 * f / c.mass + rnd(-200, 200) * f; c.vy += (c.y - v.y) / (d || 1) * 900 * f / c.mass + rnd(-200, 200) * f; c.av += rnd(-6, 6) * f; c.damage(70 * f, G.player); if (c.ai) c.hkStall = G.t + 3; } }
   for (const q of G.peds) { if (q.dead) continue; const d = dist(q.x, q.y, v.x, v.y); if (d < 110) { q.kx = (q.kx || 0) + (q.x - v.x) / (d || 1) * 420; q.ky = (q.ky || 0) + (q.y - v.y) / (d || 1) * 420; q.hurt(18 * (1 - d / 110), G.player); } }
@@ -13189,8 +13191,8 @@ function focusNow() { const ch = phoneCharge(), d = activePhone(); if (G.focusT 
     if (sel) { const bx = hX(t), by = hY(t), b = 22 / z; g.strokeStyle = col; g.lineWidth = 2.5 / z; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(bx + sx * b, by + sy * b * .5); g.lineTo(bx + sx * b, by + sy * b); g.lineTo(bx + sx * b * .5, by + sy * b); g.stroke(); } } }
   const U = G.hkUp; if (U) { const x = hX(U.tgt), y = hY(U.tgt); g.strokeStyle = '#00e5ff'; g.lineWidth = 4 / z; g.beginPath(); g.arc(x, y, 28 / z, -Math.PI / 2, -Math.PI / 2 + TAU * U.t / U.need); g.stroke(); g.strokeStyle = 'rgba(0,229,255,.5)'; g.lineWidth = 1.5 / z; g.setLineDash([4 / z, 4 / z]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(x, y); g.stroke(); g.setLineDash([]); } }; }
 // ---------- drawing: HUD (button, battery, profile card) ----------
-{ const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; G.hkSc = sc; if (G.mode !== 'play' || !p || p.dead || G.scene || G.surrender || !G.save.dev) return; const d = activePhone(); if (!d) return;
-  const g = ctx, ch = SIMPLE.hack ? { n: hkCharges(), max: HK_MAX } : phoneCharge(), H = HKS();
+{ const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; G.hkSc = sc; if (G.mode !== 'play' || !p || p.dead || G.scene || G.surrender || !G.save) return; const d = activePhone(); if (!d) return;
+  const g = ctx, ch = SIMPLE.hack ? { n: hkCharges(), max: hkMax() } : phoneCharge(), H = HKS();
   hudPill({ k: 'hack', pri: 20, label: '📡 HACK', on: !!G.hkOn, col: '#00e5ff', fn: toggleHack, pips: { n: ch.n, max: Math.min(ch.max, 8) } });
   if (G.hkOn && !SIMPLE.hack) { if (H.sk.focus) hudPill({ k: 'hack', pri: 30, label: G.focusT > 0 ? '⏱ ' + G.focusT.toFixed(1) : '⏱ FOCUS', on: G.focusT > 0, col: '#ffd23f', fn: focusNow }); hudPill({ k: 'hack', pri: 35, label: H.pts ? '🧠 ' + H.pts : '🧠', on: false, col: H.pts ? '#ffd23f' : '#9fb3c2', fn: () => Panel.open('hacksk') }); }
   if (G.focusT > 0) { g.fillStyle = 'rgba(0,40,60,.18)'; g.fillRect(0, 0, VW, VH); }
@@ -13216,7 +13218,7 @@ function focusNow() { const ch = phoneCharge(), d = activePhone(); if (G.focusT 
       Input.xBtns.push({ k: 'hack', r: [bx, by, bw, bh], fn: () => { hkStart(t, a); } }); });
     if (!acts.length) { g.font = `600 ${10.5 * sc}px Rubik, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#9fb3c2'; g.fillText('No hacks unlocked for this — check the 🧠 skill tree', cx + 12 * sc, by0 + 10 * sc, W2 - 24 * sc); } }, 10); }; }
 // ---------- skill tree ----------
-PMODES.hacksk = function (H) { const K = HKS(); H.title.textContent = '🧠 Hacking skills · level ' + (K.lvl + 1) + ' · ' + K.pts + ' point' + (K.pts === 1 ? '' : 's');
+PMODES.hacksk = function (H) { const K = HKS(); if (SIMPLE.hack) { H.title.textContent = '📡 Hacking'; const c = H.col('How it works'); H.empty(c, 'Turn on HACK and tap anything highlighted. Every hack is available from the start; a better phone gives more charges and range, and the Hacking skill refills them faster.'); return; } H.title.textContent = '🧠 Hacking skills · level ' + (K.lvl + 1) + ' · ' + K.pts + ' point' + (K.pts === 1 ? '' : 's');
   const c = H.col('XP ' + Math.floor(K.xp) + ' / ' + hkNext() + ' · relays hacked ' + Object.keys(K.nodes).length + ' / ' + (W.relays || []).length);
   for (const k in HSK) { const [e, n, dsc, cost, pre] = HSK[k], own = hasSk(k), blocked = pre && !hasSk(pre); H.row(c, e, n + (cost === 0 ? ' · starter' : ''), dsc + (blocked ? ' · needs ' + HSK[pre][1] : ''), own ? [H.btn('✓ Unlocked', () => { }, 'on', true)] : [H.btn('Unlock · ' + cost + ' pt' + (cost > 1 ? 's' : ''), () => { if (K.pts < cost) return; K.pts -= cost; K.sk[k] = 1; Snd.play('mission'); doSave(true); }, 'y', K.pts < cost || !!blocked)]); }
   H.foot.appendChild(H.mk('span', 'pnote', 'Earn XP by hacking. Relay towers give big XP — find the 📡 towers on your map.')); };
@@ -13225,7 +13227,7 @@ PMODES.hacksk = function (H) { const K = HKS(); H.title.textContent = '🧠 Hack
 NAVCATS.push(['✈', 'Airport', () => W.airport ? [{ x: W.airport.office.x, y: W.airport.office.y, n: 'San Varro Airport' }] : []],
   ['🔌', 'Byte Depot (electronics)', () => W.byteDepot && W.byteDepot.door ? [{ x: W.byteDepot.door.x, y: W.byteDepot.door.y, n: 'Byte Depot' }] : []],
   ['💼', 'Office for sale', () => W.buildings.filter(b => b.office && b.door && !owned(b)).map(b => ({ x: b.door.x, y: b.door.y, n: b.name + ' (for sale)' }))],
-  ['📡', 'CityNet relay (not hacked)', () => (W.relays || []).filter(r => !HKS().nodes[r.d]).map(r => ({ x: r.x, y: r.y, n: (DISTRICTS[r.d] || {}).name + ' relay' }))],
+  ['📡', 'CityNet relay (not hacked)', () => SIMPLE.hack ? [] : (W.relays || []).filter(r => !HKS().nodes[r.d]).map(r => ({ x: r.x, y: r.y, n: (DISTRICTS[r.d] || {}).name + ' relay' }))],
   ['🪖', 'Fort Varro', () => W.base ? [{ x: (W.base.x0 + W.base.x1) / 2, y: W.base.y1 + T, n: 'Fort Varro' }] : []]);
 { const _rs = respawnSafety; respawnSafety = function () { G.respawnT = G.t; return _rs.apply(this, arguments); }; }
 // a bug in 1.92–1.94 blamed you whenever a gang's supply truck crashed or lost its driver (−20 rep and a grudge each time).
@@ -13274,7 +13276,7 @@ const SKDEF = {
   aim: ['🎯', 'Aiming', 'Land shots with guns.', f => `Bullet spread −${Math.round(55 * f)}% · reload ${Math.round(35 * f)}% faster`],
   cook: ['🍳', 'Cooking', 'Cook at a kitchen and ship product from your labs.', f => `Lab output +${Math.round(30 * f)}% · bigger perfect zone when cooking`],
   bar: ['🤝', 'Bartering', 'Buy and sell in shops, with dealers, at the pawn shop and the chop shop.', f => `Buy ${Math.round(15 * f)}% cheaper · sell for ${Math.round(20 * f)}% more`],
-  hack: ['💻', 'Hacking', 'Hack anything — on the street or from a computer.', f => `Uploads ${Math.round(45 * f)}% faster · +${Math.round(50 * f)}% puzzle time · trace −${Math.round(30 * f)}%` + (f >= 1 ? ' · +2 battery' : f >= .5 ? ' · +1 battery' : '')],
+  hack: ['💻', 'Hacking', 'Hack anything — on the street or from a computer.', f => `Hack charges refill ${Math.round(45 * f)}% faster · skims pay +${Math.round(50 * f)}% · computer trace −${Math.round(30 * f)}%` + (f >= 1 ? ' · +2 charges' : f >= .5 ? ' · +1 charge' : '')],
   cha: ['😎', 'Charisma', 'Talk to people, finish jobs, bribe cops.', f => `Mission pay +${Math.round(25 * f)}% · rep gains +${Math.round(50 * f)}% · bribes +${Math.round(22 * f)}% likelier · ${Math.round(25 * f)}% of witnesses look away`],
   luck: ['🍀', 'Luck', 'Gamble, and live dangerously — it grows with every lucky break.', f => `${Math.round(12 * f)}% critical hits · ${Math.round(15 * f)}% lucky dodges · casino winnings +${Math.round(10 * f)}% · find cash in the street`] };
 const SK_MAX = 20, skNeed = l => Math.round(20 * Math.pow(1.22, l - 1));
@@ -13285,7 +13287,7 @@ const SKS = () => { const S = G.save; if (!S.sk) { S.sk = {}; for (const k in SK
 const skF = k => (SKS()[k].l - 1) / (SK_MAX - 1);
 function skSync() { if (!G.save) return; const S = SKS(); for (const k in SKDEF) SKM[k] = (S[k].l - 1) / (SK_MAX - 1); }
 function skGain(k, n) { if (!G.save || !SKDEF[k] || !(n > 0) || (typeof Net !== 'undefined' && Net.room && G.player && G.player.dead)) return; const s = SKS()[k]; if (s.l >= SK_MAX) return; s.x += n;
-  while (s.l < SK_MAX && s.x >= skNeed(s.l)) { s.x -= skNeed(s.l); s.l++; skSync(); const D = SKDEF[k]; msg(D[0] + ' ' + D[1] + ' is now level ' + s.l + (s.l === SK_MAX ? ' — MAXED!' : '') + ' · ' + D[3](skF(k)), '#ffd23f'); Snd.play('mission'); G.skFlash = { k, t: G.t }; }
+  while (s.l < SK_MAX && s.x >= skNeed(s.l)) { s.x -= skNeed(s.l); s.l++; skSync(); const D = SKDEF[k]; msg(D[0] + ' ' + D[1] + ' level ' + s.l + (s.l === SK_MAX ? ' — MAXED!' : ''), '#ffd23f'); Snd.play('mission'); G.skFlash = { k, t: G.t }; }
   if (s.l >= SK_MAX) s.x = 0; }
 // ---------- combat: aim, strength, luck ----------
 const SKF = { on: 0, crit: 0 };
@@ -13651,9 +13653,10 @@ function howTo() {
   menuBox.append(h('h2', { text: 'How to Play' }));
   menuBox.append(h('div', { class: 'small', html: `
 <b>Touch</b><br>• Left side: drag anywhere to move. Push all the way to run.<br>• <b>Fire</b> (big red button): tap to shoot where you face, or drag it to aim. Aim assist locks onto nearby targets.<br>• <b>USE</b> pops up near people, doors and objects — talk, shop, enter buildings, rob registers, read papers, play arcades…<br>• <b>GET IN</b> appears near cars. Jack anything, even with someone inside.<br>• In a car: push the stick toward where you want to go. <b>DRIFT</b> = handbrake, <b>BRAKE</b> = brake/reverse. Fire shoots forward.<br><br>
-<b>Keyboard</b><br><span class="kbd">WASD</span> move/drive · <span class="kbd">Mouse</span> aim · <span class="kbd">Click</span>/<span class="kbd">J</span> shoot · <span class="kbd">F</span> car · <span class="kbd">E</span> use · <span class="kbd">Space</span> handbrake · <span class="kbd">Shift</span> run · <span class="kbd">Q</span> weapon · <span class="kbd">R</span> radio · <span class="kbd">H</span> horn/siren · <span class="kbd">N</span> nitrous · <span class="kbd">I</span> backpack · <span class="kbd">V</span> reload · <span class="kbd">M</span> map · <span class="kbd">T</span> chat · <span class="kbd">1-9</span> pick dialog option<br><br>
-<b>The city</b><br>• Ringing <b>payphones</b> offer jobs: deliveries, car thefts, hits, taxi fares, demolition. Gang members offer turf-war work.<br>• Crimes earn <b>wanted stars</b>. Break line of sight, hide indoors, use a <b>Respray</b> garage, bribe a cop, or pay the fine at a police station.<br>• Cash in your pocket is lost when you're wasted or busted. Use an <b>ATM</b> or bank teller.<br>• Sleep in <b>Your Apartment</b> to save and heal. The stash there restocks armor.<br>• Every door is enterable: shops, diners, bars, a nightclub, strip clubs, offices, homes, warehouses, a bank (with a vault…).<br>• <b>Customs garages</b> (wrench icon): drive in to paint, add liveries, rims, spoilers, neon, and tune engine, turbo, nitrous, brakes, suspension and armor. Your modded car is saved as your ride.<br>• <b>Chop shops</b> (orange): sell stolen cars. Cars on the daily wanted list pay double.<br>• <b>Backpack</b> (bag button, top left): everything you find goes here — use food and medkits, drop things, or sell loot at <b>pawn shops</b>. Your <b>home stash</b> holds 5,000 units and every car has a <b>trunk</b> (stand behind it and tap USE).<br>• <b>Gun shops</b> have a workbench: suppressors, mags, sights, ammo types and finishes. Guns now have magazines and reload.<br>• <b>Out of town</b>: drive west or south for farms, forests, lakes (fishing!), a quarry, the beach, Dusty Creek and the Road Reapers' trailer park. Five gangs each hold turf; work for them or cross them and your standing changes.<br>• <b>Street dealers</b> (green dots): buy low, sell high. Prices differ by district and change daily. Cops may search you, and you lose your product if busted or wasted.<br><br>
-<b>Multiplayer</b><br>Online: create a room and share the 4-letter code. <b>LAN</b> (Android app or the downloaded file): one phone hosts, and friends on the same Wi-Fi join by its address — or just open that address in a browser. Everyone shares the city; traffic and pedestrians are local to each player. Tap the room label to see the scoreboard.` }));
+<b>Keyboard</b><br><span class="kbd">WASD</span> move/drive · <span class="kbd">Mouse</span> aim · <span class="kbd">Click</span>/<span class="kbd">J</span> shoot · <span class="kbd">F</span> car · <span class="kbd">E</span> use · <span class="kbd">Space</span> handbrake · <span class="kbd">Shift</span> run · <span class="kbd">Q</span> weapon · <span class="kbd">R</span> radio · <span class="kbd">H</span> horn/siren · <span class="kbd">N</span> nitrous · <span class="kbd">I</span> backpack · <span class="kbd">V</span> reload · <span class="kbd">M</span> map · <span class="kbd">T</span> chat · <span class="kbd">1-9</span> pick dialog option · <span class="kbd">Z</span> sneak · <span class="kbd">K</span> takedown · <span class="kbd">U</span> hack · <span class="kbd">X</span> surrender<br><br>
+<b>Action buttons</b> (the row next to the stick)<br>• <b>SNEAK</b>: move slowly and quietly; people notice you from much closer. Get behind someone while sneaking and <b>TAKEDOWN</b> knocks them out.<br>• <b>HACK</b>: everything hackable nearby lights up — tap a person, car, streetlight, traffic light, hydrant or ATM and it happens. Each hack uses a charge; charges refill on their own.<br>• <b>BRIBE</b> and <b>SURRENDER</b> appear when a cop is close while you're wanted.<br><br>
+<b>The city</b><br>• Ringing <b>payphones</b> offer jobs: deliveries, car thefts, hits, taxi fares, demolition. Gang members offer turf-war work.<br>• Crimes earn <b>wanted stars</b> when a cop sees them, or when a witness finishes phoning it in (the ☎ countdown — stop them first). Break line of sight, hide indoors, use a <b>Respray</b> garage, bribe a cop, or surrender for a smaller fine.<br>• Getting wasted costs a hospital bill (about a tenth of the cash on you) and getting busted costs a fine and any drugs on you; you keep your guns. Money in the bank is safe — use an <b>ATM</b> or bank teller.<br>• The game saves itself as you play. Sleep in <b>Your Apartment</b> to heal and to wake up there next time. The stash there restocks armor.<br>• Every door is enterable: shops, diners, bars, a nightclub, strip clubs, offices, homes, warehouses, a bank (with a vault…).<br>• <b>Customs garages</b> (wrench icon): drive in to paint, add liveries, rims, spoilers, neon, and tune engine, turbo, nitrous, brakes, suspension and armor. Your modded car is saved as your ride.<br>• <b>Chop shops</b> (orange): sell stolen cars. Cars on the daily wanted list pay double.<br>• <b>Backpack</b> (bag button, top left): everything you find goes here — use food and medkits, drop things, or sell loot at <b>pawn shops</b>. Your <b>home stash</b> holds 5,000 units and every car has a <b>trunk</b> (stand behind it and tap USE).<br>• <b>Gun shops</b> have a workbench: suppressors, mags, sights, ammo types and finishes. Guns now have magazines and reload.<br>• <b>Out of town</b>: drive west or south for farms, forests, lakes (fishing!), a quarry, the beach, Dusty Creek and the Road Reapers' trailer park. Five gangs each hold turf; work for them or cross them and your standing changes.<br>• <b>Street dealers</b> (green dots): buy low, sell high. Prices differ by district and change daily. Cops may search you, and you lose your product if busted or wasted.<br><br>
+<b>Multiplayer</b><br>Online: create a room and share the 4-letter code. <b>LAN</b> (Android app or the downloaded file): one phone hosts, and friends on the same Wi-Fi join by its address — or just open that address in a browser. Everyone shares one city: the same traffic, people, cops, time and weather. You can host one of your own saves as the world — guests keep their own money and property there, and get them back whenever they return. Tap the room tag under your weapon to see the scoreboard.` }));
   menuBox.append(btn('Back', () => showMenu(G.inGame ? pauseMenu : mainMenu), 'alt'));
 }
 // chat
@@ -14210,15 +14213,16 @@ function shPropOwner(id) { id = String(id); for (const e of shPeers()) { if (typ
 // set a flag to 0 to get that system's full version back.
 //  police — stars, witnesses phoning it in (☎), surrender, bribes, sneak + takedown. Off: outfit/car descriptions,
 //           payphone runs, neighbourhood memory, security cameras, light-based visibility, two kinds of heat.
-//  hack   — turn on HACK, tap a highlighted target, it happens. Three charges that refill. Off: profile cards,
+//  hack   — turn on HACK, tap a highlighted target, it happens. Charges (3–8, by phone) that refill. Off: profile cards,
 //           the skill tree, relay towers and their puzzle, upload time, battery from phone parts, focus.
 //  quiet  — the city still polices itself and gangs still feud, but none of it puts messages on your screen,
 //           and it happens far less often (traffic stops especially).
 const SIMPLE = { police: 1, hack: 1, quiet: 1 };
 // hack charges
-const HK_MAX = 3, HK_REFILL = 6;
-function hkCharges() { if (G.hkChg === undefined) G.hkChg = HK_MAX; return G.hkChg; }
-{ const _u = update; update = function (dt) { _u(dt); if (!SIMPLE.hack || G.mode !== 'play') return; if (hkCharges() < HK_MAX) { G.hkChgT = (G.hkChgT || 0) + dt; if (G.hkChgT >= HK_REFILL) { G.hkChgT = 0; G.hkChg++; } } else G.hkChgT = 0; }; }
+const HK_REFILL = 6;
+function hkMax() { let n = 3; try { const d = G.save && activePhone(); if (d) n = devStats(d).charges; } catch (e) { } return clamp(n | 0, 3, 8); }
+function hkCharges() { const m = hkMax(); if (G.hkChg === undefined) G.hkChg = m; if (G.hkChg > m) G.hkChg = m; return G.hkChg; }
+{ const _u = update; update = function (dt) { _u(dt); if (!SIMPLE.hack || G.mode !== 'play') return; if (hkCharges() < hkMax()) { G.hkChgT = (G.hkChgT || 0) + dt; if (G.hkChgT >= HK_REFILL * (1 - SKM.hack * .45)) { G.hkChgT = 0; G.hkChg++; } } else G.hkChgT = 0; }; }
 // the one thing a tap does to each kind of target: [action id, icon]
 function hkOne(t) { const o = t.o;
   switch (t.k) {

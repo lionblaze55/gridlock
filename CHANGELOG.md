@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.05 — Look-over: bugs and leftovers
+Found with a bot playing a fresh save for 45 game minutes, a sweep of every building interior (52 kinds, 1,083 item uses) and a click-through of every menu panel.
+- **Fixed: people hit by a car could freeze up.** Someone run over by another driver tried to "fight" the driver and their AI crashed every frame after that. They now run from the car.
+- **Fixed: new players never got the HACK button.** It only appeared after something else had set up the phone. It is there from the first second now.
+- **Fixed: "Game saved." after every hack.** Hacks save quietly.
+- **Fixed: stolen cars piling up in your garage as wrecks.** Any car you had merely driven was towed home "in pieces" when it burned. Only cars that are really yours (garaged, bought, titled, your ride) are towed now.
+- **Hacking, tidied after the 2.04 simplification:**
+  - Charges come from your phone: 3 on the starter phone, up to 8 on the best. They refill faster with the Hacking skill, and skims pay more with it.
+  - The Hacking skill's description said uploads, puzzles and battery. It now says what it does.
+  - Ghost mode is no longer sold (nobody notices street hacks any more); the exploit suite's description no longer mentions cars.
+  - The computer's "Police records" hack now removes two wanted stars instead of wiping a description that no longer exists.
+  - Relay towers no longer appear in the GPS list; hints no longer mention payphones.
+- **Skill level-ups are one short line** ("Driving level 4"). The details are on the Skills screen.
+- **How to Play rewritten where it was wrong:** the action buttons (SNEAK, TAKEDOWN, HACK, BRIBE, SURRENDER) and their keys, the witness countdown, what dying and being busted really cost (you keep your guns), autosave, the shared multiplayer city and hosted worlds.
+
 ## 2.04 — Streamlined: simpler police, simpler hacking, a quiet city
 Three systems now run in a cut-down form. Nothing is removed from saves; the switches are at the top of `src/zz_simple.js` (set one to 0 to get that system's full version back).
 - **Police.** What's left: wanted stars, witnesses phoning it in (the ☎ countdown), surrender, bribes, and sneak with takedown.

@@ -94,7 +94,7 @@ function hkActs(t) { const o = t.o, A = [], S = (k, ...a) => { if (hasSk(k)) A.p
     case 'relay': A.push(['relay', HKS().nodes[o.d] ? '✔ Relay is yours' : '📡 Break into the relay', 0, 0]); break; }
   return A; }
 // ---------- hack mode ----------
-function toggleHack() { if (G.mode !== 'play' || G.scene) return; const d = activePhone(); if (!d) return toast('You need a phone'); G.hkOn = !G.hkOn; G.hkSel = null; Snd.play(G.hkOn ? 'beep' : 'ui'); if (G.hkOn) { G.hkT = 0; G.hkList = hkScan(); if (!HKS().seen) { HKS().seen = 1; msg(SIMPLE.hack ? '📡 Hack mode: tap anything highlighted to hack it. You have three charges; they refill on their own.' : '📡 Profiler on. Tap anything highlighted to profile it and hack it. Battery recharges over time — faster in a car or at home.', '#00e5ff'); } } }
+function toggleHack() { if (G.mode !== 'play' || G.scene) return; const d = activePhone(); if (!d) return toast('You need a phone'); G.hkOn = !G.hkOn; G.hkSel = null; Snd.play(G.hkOn ? 'beep' : 'ui'); if (G.hkOn) { G.hkT = 0; G.hkList = hkScan(); if (!HKS().seen) { HKS().seen = 1; msg(SIMPLE.hack ? '📡 Hack mode: tap anything highlighted to hack it. Each hack uses a charge; they refill on their own.' : '📡 Profiler on. Tap anything highlighted to profile it and hack it. Battery recharges over time — faster in a car or at home.', '#00e5ff'); } } }
 function hkScreen(x, y) { const c = G.cam; return [(x - c.x) * c.z + VW / 2, (y - c.y) * c.z + VH / 2]; }
 function hackTap(x, y) { if (!G.hkOn || G.scene || G.mode !== 'play') return false; if (Input.btnAt && Input.btnAt(x, y)) return false; const sc = G.hkSc || 1; let best = null, bd = (42 * sc) ** 2;
   for (const t of G.hkList || []) { const [sx, sy] = hkScreen(hX(t), hY(t)), d = (sx - x) ** 2 + (sy - 26 - y) ** 2; if (d < bd) { bd = d; best = t; } }
@@ -107,7 +107,7 @@ function hkStart(t, a) { const [id, , cost, up, relay] = a, d = activePhone(), c
 function hkDone(U) { const t = U.tgt, o = t.o, id = U.id, d = activePhone(), quiet = () => { if (d.adds.ghost || SIMPLE.hack) return; const cop = G.peds.find(q => !q.dead && q.role === 'cop' && dist2(q.x, q.y, G.player.x, G.player.y) < 260 * 260 && seesPlayer(q, 260)); if (cop) { pedSay(cop, 'Hey — what are you doing with that phone?'); crime(.3, 'Hacking'); } }, loud = (s, l) => crime(s, l);
   let xp = 4; HKS().n++;
   switch (id) {
-    case 'skim': { const P = profileOf(o); G.bank += P.bal; o.skimmed = 1; msg('💸 Skimmed ' + money(P.bal) + ' from ' + o.name + ' → your bank.', '#2ecc71'); Snd.play('cash'); P.bal = 0; quiet(); xp = 6; break; }
+    case 'skim': { const P = profileOf(o); if (SIMPLE.hack) P.bal = Math.round(P.bal * (1 + SKM.hack * .5)); G.bank += P.bal; o.skimmed = 1; msg('💸 Skimmed ' + money(P.bal) + ' from ' + o.name + ' → your bank.', '#2ecc71'); Snd.play('cash'); P.bal = 0; quiet(); xp = 6; break; }
     case 'mass': { let n = 0, v = 0; for (const x of G.hkList) if ((x.k === 'ped' || x.k === 'gang') && !x.o.skimmed) { const P = profileOf(x.o); if (P.bal) { v += P.bal; P.bal = 0; x.o.skimmed = 1; n++; } } G.bank += v; msg('📡 Mass skim: ' + n + ' phones, ' + money(v) + ' → your bank.', '#2ecc71'); if (v) Snd.play('cash'); xp = 5 + n * 2; quiet(); break; }
     case 'texts': { const P = profileOf(o); if (P.gang) { const g = P.gang, F = FAC()[g]; facSeen()[g] = 1; if (F) F.convCD = Math.min(F.convCD || 999, rnd(12, 30)); msg('💬 ' + o.name + ': "Truck\'s coming to the spot soon. Keep it quiet." — the ' + GANGS[g].name + ' hideout is on your map and a supply run is about to roll.', GANGS[g].col); xp = 8; } else msg('💬 ' + o.name + ': ' + pick(TEXTS), '#b388ff'); break; }
     case 'ring': { o.distT = G.t + 7; o.state = o.state === 'fight' ? o.state : 'idle'; o.timer = 4; o.sus = 0; pedSay(o, pick(['Hello? Hello?', 'Who is this?', 'Unknown number again…', 'Ugh, spam.'])); Snd.play('beep', o.x, o.y); xp = 3; break; }
@@ -125,7 +125,7 @@ function hkDone(U) { const t = U.tgt, o = t.o, id = U.id, d = activePhone(), qui
     case 'green': case 'red': { G.lhk = G.lhk || {}; G.lhk[o.i + ',' + o.j] = { m: id, until: G.t + (id === 'green' ? 9 : 14) }; Snd.play('beep', o.x, o.y); xp = 6; if (id === 'green') loud(.2, 'Hacking'); break; }
     case 'steam': { if (o.cd > G.t) { toast('That pipe needs to build pressure again.'); break; } o.cd = G.t + 60; steamBlast(o); loud(.6, 'Sabotage'); xp = 12; break; }
     case 'loop': { o.off = G.t + 120; Snd.play('beep', o.x, o.y); toast('📹 Camera feed looped for two minutes.'); xp = 4; break; } }
-  hkXP(xp); doSave(); }
+  hkXP(xp); doSave(true); }
 function steamBlast(v) { Snd.play('boom', v.x, v.y); for (let i = 0; i < 26; i++) spawnFx('smoke', v.x + rnd(-30, 30), v.y + rnd(-30, 30)); G.cam.shake = Math.max(G.cam.shake, 8); addDecal('scorch', v.x, v.y);
   for (const c of G.cars) { if (c.dead || c === pCar()) continue; const d = dist(c.x, c.y, v.x, v.y); if (d < 150) { const f = 1 - d / 150; c.vx += (c.x - v.x) / (d || 1) * 900 * f / c.mass + rnd(-200, 200) * f; c.vy += (c.y - v.y) / (d || 1) * 900 * f / c.mass + rnd(-200, 200) * f; c.av += rnd(-6, 6) * f; c.damage(70 * f, G.player); if (c.ai) c.hkStall = G.t + 3; } }
   for (const q of G.peds) { if (q.dead) continue; const d = dist(q.x, q.y, v.x, v.y); if (d < 110) { q.kx = (q.kx || 0) + (q.x - v.x) / (d || 1) * 420; q.ky = (q.ky || 0) + (q.y - v.y) / (d || 1) * 420; q.hurt(18 * (1 - d / 110), G.player); } }
@@ -176,8 +176,8 @@ function focusNow() { const ch = phoneCharge(), d = activePhone(); if (G.focusT 
     if (sel) { const bx = hX(t), by = hY(t), b = 22 / z; g.strokeStyle = col; g.lineWidth = 2.5 / z; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(bx + sx * b, by + sy * b * .5); g.lineTo(bx + sx * b, by + sy * b); g.lineTo(bx + sx * b * .5, by + sy * b); g.stroke(); } } }
   const U = G.hkUp; if (U) { const x = hX(U.tgt), y = hY(U.tgt); g.strokeStyle = '#00e5ff'; g.lineWidth = 4 / z; g.beginPath(); g.arc(x, y, 28 / z, -Math.PI / 2, -Math.PI / 2 + TAU * U.t / U.need); g.stroke(); g.strokeStyle = 'rgba(0,229,255,.5)'; g.lineWidth = 1.5 / z; g.setLineDash([4 / z, 4 / z]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(x, y); g.stroke(); g.setLineDash([]); } }; }
 // ---------- drawing: HUD (button, battery, profile card) ----------
-{ const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; G.hkSc = sc; if (G.mode !== 'play' || !p || p.dead || G.scene || G.surrender || !G.save.dev) return; const d = activePhone(); if (!d) return;
-  const g = ctx, ch = SIMPLE.hack ? { n: hkCharges(), max: HK_MAX } : phoneCharge(), H = HKS();
+{ const _dl = drawLawHUDL; drawLawHUDL = function (sc) { _dl(sc); const p = G.player; G.hkSc = sc; if (G.mode !== 'play' || !p || p.dead || G.scene || G.surrender || !G.save) return; const d = activePhone(); if (!d) return;
+  const g = ctx, ch = SIMPLE.hack ? { n: hkCharges(), max: hkMax() } : phoneCharge(), H = HKS();
   hudPill({ k: 'hack', pri: 20, label: '📡 HACK', on: !!G.hkOn, col: '#00e5ff', fn: toggleHack, pips: { n: ch.n, max: Math.min(ch.max, 8) } });
   if (G.hkOn && !SIMPLE.hack) { if (H.sk.focus) hudPill({ k: 'hack', pri: 30, label: G.focusT > 0 ? '⏱ ' + G.focusT.toFixed(1) : '⏱ FOCUS', on: G.focusT > 0, col: '#ffd23f', fn: focusNow }); hudPill({ k: 'hack', pri: 35, label: H.pts ? '🧠 ' + H.pts : '🧠', on: false, col: H.pts ? '#ffd23f' : '#9fb3c2', fn: () => Panel.open('hacksk') }); }
   if (G.focusT > 0) { g.fillStyle = 'rgba(0,40,60,.18)'; g.fillRect(0, 0, VW, VH); }
@@ -203,7 +203,7 @@ function focusNow() { const ch = phoneCharge(), d = activePhone(); if (G.focusT 
       Input.xBtns.push({ k: 'hack', r: [bx, by, bw, bh], fn: () => { hkStart(t, a); } }); });
     if (!acts.length) { g.font = `600 ${10.5 * sc}px Rubik, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#9fb3c2'; g.fillText('No hacks unlocked for this — check the 🧠 skill tree', cx + 12 * sc, by0 + 10 * sc, W2 - 24 * sc); } }, 10); }; }
 // ---------- skill tree ----------
-PMODES.hacksk = function (H) { const K = HKS(); H.title.textContent = '🧠 Hacking skills · level ' + (K.lvl + 1) + ' · ' + K.pts + ' point' + (K.pts === 1 ? '' : 's');
+PMODES.hacksk = function (H) { const K = HKS(); if (SIMPLE.hack) { H.title.textContent = '📡 Hacking'; const c = H.col('How it works'); H.empty(c, 'Turn on HACK and tap anything highlighted. Every hack is available from the start; a better phone gives more charges and range, and the Hacking skill refills them faster.'); return; } H.title.textContent = '🧠 Hacking skills · level ' + (K.lvl + 1) + ' · ' + K.pts + ' point' + (K.pts === 1 ? '' : 's');
   const c = H.col('XP ' + Math.floor(K.xp) + ' / ' + hkNext() + ' · relays hacked ' + Object.keys(K.nodes).length + ' / ' + (W.relays || []).length);
   for (const k in HSK) { const [e, n, dsc, cost, pre] = HSK[k], own = hasSk(k), blocked = pre && !hasSk(pre); H.row(c, e, n + (cost === 0 ? ' · starter' : ''), dsc + (blocked ? ' · needs ' + HSK[pre][1] : ''), own ? [H.btn('✓ Unlocked', () => { }, 'on', true)] : [H.btn('Unlock · ' + cost + ' pt' + (cost > 1 ? 's' : ''), () => { if (K.pts < cost) return; K.pts -= cost; K.sk[k] = 1; Snd.play('mission'); doSave(true); }, 'y', K.pts < cost || !!blocked)]); }
   H.foot.appendChild(H.mk('span', 'pnote', 'Earn XP by hacking. Relay towers give big XP — find the 📡 towers on your map.')); };
