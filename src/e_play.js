@@ -525,9 +525,10 @@ function carPedHits(cars) {
 }
 function updateCamera(dt) {
   const p = G.player, cam = G.cam, c = pCar();
-  const base = Math.min(VW, VH) / (7.6 * T) * (G.settings.zoom || 1) * (VH > VW * 1.15 ? .84 : 1);
+  // v2.07: a wider view on foot and in cars, pulling back further and looking further ahead as you speed up
+  const base = Math.min(VW, VH) / (9 * T) * (G.settings.zoom || 1) * (VH > VW * 1.15 ? .84 : 1);
   let tx = p.x, ty = p.y, tz = base;
-  if (c) { tx = c.x + c.vx * .38; ty = c.y + c.vy * .38; tz = base * lerp(.95, .58, clamp(c.spd / 650, 0, 1)); }
+  if (c) { tx = c.x + c.vx * .5; ty = c.y + c.vy * .5; tz = base * lerp(.95, .5, clamp(c.spd / 560, 0, 1)); }
   if (G.scene) { const s = G.scene; tz = VH > VW * 1.15 ? base * 1.12 : Math.max(base * .7, Math.min(base * 1.1, Math.min(VW / ((s.w + .5) * T), VH / ((s.h + .3) * T)))); tx = clamp(tx, Math.min(s.w * T / 2, VW / 2 / tz - T), Math.max(s.w * T / 2, s.w * T - VW / 2 / tz + T)); ty = clamp(ty, Math.min(s.h * T / 2, VH / 2 / tz - T), Math.max(s.h * T / 2, s.h * T - VH / 2 / tz + T)); }
   const k = 1 - Math.exp(-dt * (c ? 5 : 7));
   if (G.snapCam) { cam.x = tx; cam.y = ty; cam.z = tz; G.snapCam = 0; }

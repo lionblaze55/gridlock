@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gridlock: San Varro</title>
+<meta name="description" content="A top-down open-world crime game for phones and the browser, in the spirit of the original GTA games. Free and open source.">
+<meta property="og:title" content="Gridlock: San Varro">
+<meta property="og:description" content="A top-down open-world crime game for phones and the browser. Play it free in your browser or on Android.">
+<meta property="og:image" content="img/street.jpg">
+<link rel="icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0d1219; --panel: #141b25; --line: #253141; --text: #e8edf3; --dim: #9aa7b7; --gold: #f2c230; --red: #e5483a; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 Rubik, system-ui, sans-serif; }
+  a { color: var(--gold); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  header { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  header::before { content: ""; position: absolute; inset: 0; background: url(img/night.jpg) center/cover; opacity: .28; filter: saturate(1.2); }
+  header::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,18,25,.2), var(--bg) 96%); }
+  .hero { position: relative; z-index: 1; padding-top: 72px; padding-bottom: 56px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .brand img { width: 56px; height: 56px; border-radius: 13px; box-shadow: 0 4px 0 rgba(0,0,0,.4); }
+  .brand span { font: 13px Bungee, sans-serif; color: var(--dim); letter-spacing: .06em; }
+  h1 { font: 52px/1.02 Bungee, Impact, sans-serif; margin: 0 0 16px; color: var(--gold); text-shadow: 4px 4px 0 #000; }
+  h1 small { display: block; font-size: 26px; color: var(--text); margin-top: 6px; }
+  .lead { font-size: 19px; color: #d3dbe5; max-width: 34em; margin: 0 0 26px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 9px; padding: 14px 22px; border-radius: 10px; font: 700 16px Rubik, sans-serif; text-decoration: none; border: 2px solid transparent; transition: transform .12s ease, box-shadow .12s ease; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.play { background: var(--gold); color: #111; box-shadow: 0 5px 0 #8a6a08; }
+  .btn.apk { background: transparent; color: var(--text); border-color: #3a4757; }
+  .btn.apk:hover { border-color: var(--gold); }
+  .meta { margin-top: 14px; font-size: 14px; color: var(--dim); }
+  .shot { border-radius: 14px; border: 2px solid #2c3949; box-shadow: 0 18px 40px rgba(0,0,0,.55); width: 100%; display: block; }
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  h2 { font: 26px Bungee, Impact, sans-serif; margin: 0 0 8px; color: var(--text); }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 14px; }
+  .card h3 { margin: 0 0 6px; font: 700 17px Rubik, sans-serif; color: var(--gold); }
+  .card p { margin: 0; color: #c9d2dd; font-size: 15.5px; }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+  td { padding: 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { color: var(--gold); width: 42%; padding-right: 12px; font-weight: 500; }
+  kbd { font: 600 13px ui-monospace, Menlo, monospace; background: #222c38; border: 1px solid #3a4757; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--text); }
+  code, pre { font: 14px ui-monospace, Menlo, Consolas, monospace; }
+  pre { background: #0a0f15; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; color: #cfe3ff; }
+  ul.plain { padding-left: 20px; margin: 0; } ul.plain li { margin: 4px 0; }
+  footer { padding: 34px 0 48px; color: var(--dim); font-size: 14px; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 40px; } h1 { font-size: 40px; } .grid { grid-template-columns: 1fr 1fr; } .two, .gallery { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 34px; } h1 small { font-size: 21px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap hero">
+    <div>
+      <div class="brand"><img src="img/icon.png" alt=""><span>FREE · OPEN SOURCE · v2.07</span></div>
+      <h1>Gridlock<small>San Varro</small></h1>
+      <p class="lead">A top-down crime game in the spirit of the first GTA games. Steal a car, take jobs from ringing payphones, stay a step ahead of the cops, and slowly buy your way up in a city that keeps going without you.</p>
+      <div class="btns">
+        <a class="btn play" href="play/">▶ Play in your browser</a>
+        <a class="btn apk" href="https://github.com/lionblaze55/gridlock/raw/main/android/apk/Gridlock-SanVarro.apk">⬇ Android APK</a>
+      </div>
+      <p class="meta">Works on phones and computers. Nothing to sign up for, and your progress saves in the browser.</p>
+    </div>
+    <img class="shot" src="img/street.jpg" alt="Downtown San Varro from above: a busy crossroads with people on the sidewalks">
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>What you can do</h2>
+    <p class="sub">There's no set path. Most people start with a stolen car and a payphone job and go from there.</p>
+    <div class="grid">
+      <div class="card"><h3>Drive anything</h3><p>Pick a lock, hotwire it, or just pull the driver out. Around seventy cars, bikes, boats and aircraft, each with parts that wear out and can be fixed or swapped.</p></div>
+      <div class="card"><h3>Work the streets</h3><p>Payphones hand out deliveries, getaways, hits and collections. People on the street have small jobs too, and gangs pay for turf work.</p></div>
+      <div class="card"><h3>Deal with the law</h3><p>Witnesses call you in, stars go up, and cops close in. Lose them, hide, bribe one, or give up and pay the fine.</p></div>
+      <div class="card"><h3>Buy and sell</h3><p>A phone marketplace for cars and parts. Haggle, meet sellers in person, look a car over before you pay, and watch out for scammers.</p></div>
+      <div class="card"><h3>Build something</h3><p>Apartments, garages, clubs, farms and businesses that earn while you're out. Decorate them however you like.</p></div>
+      <div class="card"><h3>Play together</h3><p>On Android, one phone hosts a game and friends on the same Wi-Fi join the same city: same traffic, same cops, same weather.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <p class="sub">Day and night, rain and clear skies, a whole city plus the countryside around it.</p>
+    <div class="gallery">
+      <figure><img class="shot" src="img/night.jpg" alt="Driving through downtown at night with headlights on" loading="lazy"><figcaption>Downtown after dark.</figcaption></figure>
+      <figure><img class="shot" src="img/chase.jpg" alt="Police closing in on the player outside a diner" loading="lazy"><figcaption>Two stars, and the police are not in the mood.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <h2>Controls</h2>
+      <p class="sub">New players get short tips the first time through. You can skip them, and turn them back on in Settings.</p>
+      <table>
+        <tr><td>Move</td><td>Drag on the left side of the screen, or <kbd>WASD</kbd></td></tr>
+        <tr><td>Punch / shoot</td><td>The big red button, or click / <kbd>J</kbd></td></tr>
+        <tr><td>Get in or out of a car</td><td>GET IN / EXIT, or <kbd>F</kbd></td></tr>
+        <tr><td>Talk, enter, take</td><td>USE, or <kbd>E</kbd></td></tr>
+        <tr><td>Handbrake</td><td>DRIFT, or <kbd>Space</kbd></td></tr>
+        <tr><td>City map</td><td>Tap the minimap, or <kbd>M</kbd></td></tr>
+        <tr><td>Switch weapon</td><td>SWAP, or <kbd>Q</kbd></td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>Playing on Android</h2>
+      <p>Download the APK above and open it on your phone. Android will ask you to allow installs from your browser or file manager the first time.</p>
+      <p>The app runs full screen, pauses when you switch away, and can host LAN games for friends on the same Wi-Fi. They can join from the app, or by typing the host's address into any browser.</p>
+      <p class="meta">The browser version on this page is single-player. Multiplayer needs the app.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Source code</h2>
+    <p class="sub">The whole game is plain JavaScript with no engine and no dependencies. It builds into a single HTML file you can open anywhere.</p>
+<pre>git clone https://github.com/lionblaze55/gridlock
+cd gridlock
+python3 tools/build.py      # puts src/*.js together into gridlock.html</pre>
+    <p>The Android project lives in <code>android/GridlockSanVarro</code>. See the <a href="https://github.com/lionblaze55/gridlock#readme">README</a> for how the pieces fit together, and the <a href="https://github.com/lionblaze55/gridlock/blob/main/CHANGELOG.md">changelog</a> for what's new.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Gridlock: San Varro is free software under the <a href="https://github.com/lionblaze55/gridlock/blob/main/LICENSE">GNU GPL v3</a>. Made by lionblaze55. Not affiliated with Rockstar Games.</div>
+</footer>
+</body>
+</html>

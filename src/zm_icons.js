@@ -30,14 +30,18 @@ function mapPOIs() {
   return out;
 }
 // draw a list of POIs as icons, biggest priority first, skipping ones that would overlap
+const PIU = new Set();
 function drawPoiIcons(list, toScr, px, minPr, bounds) {
-  const cell = px * 1.05, used = new Set(), L = list.slice().sort((a, b) => b.pr - a.pr);
-  for (const q of L) { if (q.pr < minPr) continue; const [sx, sy] = toScr(q.x, q.y); if (bounds && !bounds(sx, sy)) continue; const k = Math.round(sx / cell) + ',' + Math.round(sy / cell); if (used.has(k)) continue; used.add(k); drawIcon(q.ic, q.c, sx, sy, px * (q.pr >= 8 ? 1.15 : 1)); }
+  const cell = px * 1.05, used = PIU; used.clear(); const L = list._sorted ? list : list.slice().sort((a, b) => b.pr - a.pr);
+  for (const q of L) { if (q.pr < minPr) continue; const sp = toScr(q.x, q.y), sx = sp[0], sy = sp[1]; if (bounds && !bounds(sx, sy)) continue; const k = (Math.round(sx / cell) + 4096) * 8192 + Math.round(sy / cell) + 4096; if (used.has(k)) continue; used.add(k); drawIcon(q.ic, q.c, sx, sy, px * (q.pr >= 8 ? 1.15 : 1)); }
 }
 function drawMapIcons(pois, z) { const px = clamp(8 + z * 1.6, 11, 19); drawPoiIcons(pois, mapToScr, px, z < 1.6 ? 2 : z < 2.6 ? 1 : 0, (x, y) => x > -20 && y > -20 && x < VW + 20 && y < VH + 20); }
+const MPN = [], MPS = [0, 0];
 function drawMiniIcons(cx, cy, R, scale, p, sc) {
-  const pois = G.miniPois && G.t - G.miniPoisT < 1 ? G.miniPois : (G.miniPoisT = G.t, G.miniPois = mapPOIs()), r2 = (R - 5) * (R - 5);
-  drawPoiIcons(pois, (x, y) => [cx + (x - p.x) / T * scale, cy + (y - p.y) / T * scale], 10 * sc, G.mission ? 1 : 0, (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r2);
+  if (!G.miniPois || !(G.t - G.miniPoisT < 1) || G.t < G.miniPoisT) { G.miniPoisT = G.t; G.miniPois = mapPOIs().sort((a, b) => b.pr - a.pr); G.miniPois._sorted = 1; }
+  // only the points that can land inside the circle, positions written into one reused pair
+  const r2 = (R - 5) * (R - 5), wr = (R + 10) / scale * T, near = MPN; near.length = 0; near._sorted = 1; for (const q of G.miniPois) if (Math.abs(q.x - p.x) < wr && Math.abs(q.y - p.y) < wr) near.push(q);
+  const sp = MPS; drawPoiIcons(near, (x, y) => { sp[0] = cx + (x - p.x) / T * scale; sp[1] = cy + (y - p.y) / T * scale; return sp; }, 10 * sc, G.mission ? 1 : 0, (x, y) => (x - cx) * (x - cx) + (y - cy) * (y - cy) < r2);
   if (!G.scene) for (const c of G.cars) if (c.isRide && c !== pCar()) { const x = cx + (c.x - p.x) / T * scale, y = cy + (c.y - p.y) / T * scale; if ((x - cx) ** 2 + (y - cy) ** 2 < r2) drawIcon('🚗', '#ffffff', x, y, 11 * sc); }
 }
 function drawIconKey() {

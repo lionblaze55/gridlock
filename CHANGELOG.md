@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.07 — More detailed people, a calmer pace, first-time tips, a website
+- **People have more detail.** Shoulders, ears, a nose, collars and lapels, sunglasses that actually show, and hair with a bit of texture. Townsfolk vary more too: some wear striped or printed shirts, some carry a backpack, a satchel or a side bag, some wear headphones or a scarf, some have beards. Police have epaulettes, a radio and a peaked cap; SWAT wear vests with pouches. Your own character looks exactly as you styled them.
+- **A calmer pace, closer to the old top-down games.**
+  - The camera shows about a fifth more of the city in each direction, pulls back further as you speed up, and looks further ahead of the car.
+  - Road vehicles have 15% less top speed and 15% less acceleration. Police cars are slowed by the same amount, so chases stay even. Boats, aircraft, bicycles and skateboards are unchanged.
+- **First-time tips.** A new save asks whether you want tips or want to skip them. Tips then pop up one at a time when they're relevant: walking, your first car, driving, the map, payphone jobs, your phone, USE, fighting, being wanted, being hurt and hacking. Each one shows once, with a ring around the control it's talking about. Once they've all been seen or skipped they stay off; Settings → Tutorial tips turns them back on from the start. Existing saves aren't interrupted.
+- **Faster drawing.**
+  - People are painted once per look into small images, instead of being built from shapes and gradients every frame. With 40 people on screen that's 89 fewer gradients per frame and about 30% fewer drawing calls per person.
+  - The ground is cached in 4×4-tile chunks: about 20 image draws a frame instead of one or two per tile.
+  - Buildings are found through a lookup grid instead of checking all of them every frame, and their name labels aren't measured every frame.
+  - Traffic lights off screen are skipped (458 drawing calls a frame down to about 30 downtown), the minimap's icons only look at nearby places, and money amounts are formatted once and reused.
+  - Overall, a frame costs about what it did in 2.06 even though the wider camera shows more of the city.
+- **The game has a website** at https://lionblaze55.github.io/gridlock/ (served from `docs/`), where you can play in the browser or download the APK.
+
 ## 2.06 — Less friction, more jobs
 The four changes proposed in the 2.05 look-over.
 - **Ordinary parked cars just start.** Walk up, get in, drive. The lock dialog, lock-picking and the hotwire timing game now only apply to expensive cars (worth $9,000 and up). Hacking a parked car still unlocks those in one tap.

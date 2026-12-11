@@ -1,0 +1,5 @@
+(()=>{ requestAnimationFrame=()=>0; G.autoDpr=2; resize(); const b=W.buildings.find(b=>b.type==='bank'&&b.door&&!b.nw); const p=G.player; p.x=b.door.x+30; p.y=b.door.y+120; G.snapCam=1; for(let i=0;i<30;i++) update(1/30);
+ for(let i=0;i<40;i++){ const q=new Ped(p.x+(i%10)*60-270,p.y+Math.floor(i/10)*50-100,{}); q.moving=i%2; G.peds.push(q); }
+ render(); let C=0, GR=0; const P=CanvasRenderingContext2D.prototype; for(const m of Object.getOwnPropertyNames(P)){ const d=Object.getOwnPropertyDescriptor(P,m); if(typeof d.value==='function'&&m!=='constructor'){ const o=d.value; P[m]=function(){ C++; if(m.startsWith('create')) GR++; return o.apply(this,arguments); }; } else if(d.set){ const s=d.set; Object.defineProperty(P,m,{get:d.get,set(v){ C++; s.call(this,v); },configurable:true}); } }
+ const T0={}; const f=drawPed; drawPed=function(q){ const a=performance.now(), c0=C; f(q); T0.c=(T0.c||0)+C-c0; T0.t=(T0.t||0)+performance.now()-a; T0.n=(T0.n||0)+1; };
+ for(let i=0;i<30;i++) render(); return {perPedCalls:(T0.c/T0.n).toFixed(1), perPedUs:(T0.t/T0.n*1000).toFixed(1), gradientsPerFrame:GR/30, peds:T0.n/30}; })()

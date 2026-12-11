@@ -175,6 +175,7 @@ function drawTrafficLights(vx0, vy0, vx1, vy1, dk) {
     if (!hasLight(i, j)) continue; const cx = roadCX(i), cy = roadCY(j);
     for (let d = 0; d < 4; d++) { // signal for traffic heading in direction d, on its right-hand kerb at the stop line
       const [dx, dy] = DV[d], rx = -dy, ry = dx, x = cx - dx * 3.25 * T + rx * 2.3 * T, y = cy - dy * 3.25 * T + ry * 2.3 * T, s = lightState(i, j, d % 2);
+      if (x < vx0 - 50 || x > vx1 + 50 || y < vy0 - 50 || y > vy1 + 50) continue;
       ctx.fillStyle = '#16181c'; ctx.fillRect(x - 5, y - 5, 10, 10); ctx.fillStyle = '#2a2d33'; ctx.fillRect(x - 5 - rx * 2, y - 5 - ry * 2, 10, 10);
       ctx.fillStyle = COL[s]; ctx.beginPath(); ctx.arc(x - rx * 2, y - ry * 2, 3.4, 0, TAU); ctx.fill();
       ctx.globalAlpha = .28 + dk * .3; ctx.drawImage(radialSprite(s === 'g' ? 'rgba(57,224,117,1)' : s === 'y' ? 'rgba(255,210,63,1)' : 'rgba(255,59,48,1)', 64), x - rx * 2 - 13, y - ry * 2 - 13, 26, 26); ctx.globalAlpha = 1;

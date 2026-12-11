@@ -19,7 +19,8 @@ function shade(hex, f) { // f<1 darker, >1 lighter
   if (f < 1) { r *= f; g *= f; b *= f; } else { r += (255 - r) * (f - 1); g += (255 - g) * (f - 1); b += (255 - b) * (f - 1); }
   return '#' + ((1 << 24) | (clamp(r | 0, 0, 255) << 16) | (clamp(g | 0, 0, 255) << 8) | clamp(b | 0, 0, 255)).toString(16).slice(1);
 }
-function money(n) { return '$' + Math.floor(n).toLocaleString('en-US'); }
+const MONEYC = new Map();
+function money(n) { n = Math.floor(n); let s = MONEYC.get(n); if (s === undefined) { s = '$' + n.toLocaleString('en-US'); if (MONEYC.size > 3000) MONEYC.clear(); MONEYC.set(n, s); } return s; }
 const SKM = { str: 0, sta: 0, drv: 0, aim: 0, cook: 0, bar: 0, hack: 0, cha: 0, luck: 0 };
 const skXP = (k, n) => { if (typeof skGain === 'function') skGain(k, n); };
 const store = {
