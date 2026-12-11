@@ -1,4 +1,6 @@
 // ================= BIG SKY COUNTRY: the map grows east and south across Varro Sound =================
+// Adds land east and south across Varro Sound, with bridges. New districts reuse existing district kinds, so every
+// system already knows how to treat them.
 // new districts (all aliases of existing kinds, so every system knows how to treat them)
 for (const [k, as, name] of [['prairie', 'farmland', 'Big Sky Prairie'], ['estate', 'farmland', 'Golden Fields'], ['ranch3', 'ranch', 'Longhorn Range'], ['woods3', 'woods', 'Elk Ridge Forest'], ['lake3', 'lake', 'Silver Lake'],
   ['orchard3', 'orchard', 'Sunset Orchards'], ['quarry3', 'quarry', 'Red Rock Quarry'], ['town3', 'town', 'Copper Springs'], ['town4', 'town', 'Eastport'], ['town5', 'town', 'Bluebell'], ['coast3', 'coast', 'Golden Sands'], ['sound', 'coast', 'Varro Sound']]) DISTRICTS[k] = Object.assign({}, DISTRICTS[as], { name, as });

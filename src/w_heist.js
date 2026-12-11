@@ -1,4 +1,6 @@
 // ================= HEISTS (contacts, setups, finales) and the REDLINE CAR MEET (races, jobs, street cred) =================
+// Heists: contacts offer a job, you do setup missions, then the finale (heistGen, startHeistStep, heistFinish).
+// Also the Redline car meet: races, driving jobs and street cred.
 Object.assign(CAR_TYPES, { armored: { name: 'Securicar', box: 1, L: 44, W: 21, max: 380, acc: 220, steer: 1.9, grip: 8, hp: 900, mass: 3, eb: 22, cols: ['#4a5560'] } });
 Object.assign(TRUNKCAP, { armored: 120 }); CARVAL.armored = 2500;
 const HEISTS = [

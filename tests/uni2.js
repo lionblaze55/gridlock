@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); Panel.open('gunshop',{}); await w(300); return [...document.querySelectorAll('#panel .gtile .gn')].slice(0,12).map(e=>e.textContent).join('|') + ' || ' + uNameToId('Pistol') + ' ' + WEAPONS.slice(1,5).map(w=>w.name).join(','); })()

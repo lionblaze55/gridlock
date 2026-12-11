@@ -1,0 +1,1 @@
+(()=>{ const o={T,N,NR,RSP,OCE:typeof OCE!=='undefined'?OCE:null}; const rows={}; for(const b of W.blocks){ rows[b.bj]=rows[b.bj]||[]; rows[b.bj][b.bi]=(b.d||'?').slice(0,6); } o.grid=Object.keys(rows).map(j=>j+': '+rows[j].map(x=>x||'------').join(' ')).join('\n'); o.track=W.track?[Math.round(W.track.X0/T),Math.round(W.track.Y0/T)]:null; return o; })()

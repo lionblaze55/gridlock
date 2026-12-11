@@ -1,4 +1,6 @@
 // ================= DESCRIPTIONS (inspect before buying) =================
+// Item and weapon descriptions, small UI widgets (stat bars, sliders), settings storage, save slots
+// (slotKey / loadSlot / slotMenu: up to several independent saves in localStorage) and joining LAN games.
 const FLAVOR = {
   leaf: 'Mild and common. Low risk, low margin.', haze: 'Popular with the club crowd.', glint: 'Expensive stimulant. Downtown pays best.', ember: 'The top shelf. Big money, big trouble.',
   snack: 'A chocolate bar of uncertain age.', soda: 'Fizzy Cola. Now with 40% more fizz.', burger: 'Still warm. Mostly.', apple: 'Crisp, from the Golden Orchards.', fish: 'Caught fresh. Eat it or sell it.', bigfish: 'A monster. Pawn shops pay well for a trophy.',

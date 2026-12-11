@@ -1,3 +1,8 @@
-(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const s=G.scene,p=G.player; let o=findInteract(); doInteract(o); const d1=G.fjob.done; const c0=G.cash;
-for(let k=0;k<12&&G.fjob;k++){ const pal=s.items.find(i=>i.t==='pallet'&&!i.placed); if(!pal) break; p.a=0; p.x=(pal.x+pal.w/2)*T-40; p.y=(pal.y+pal.h/2)*T; doInteract(findInteract()); const bay=s.items.find(i=>i.t==='fbay'&&i.bay===G.fork.load.bay); p.a=-Math.PI/2; p.x=(bay.x+bay.w/2)*T; p.y=(bay.y+bay.h/2)*T+40; doInteract(findInteract()); }
-await w(300); return {d1, fjob:!!G.fjob, fork:!!G.fork, paid:G.cash-c0, big:G.big&&G.big.sub, stats:LIFE().fjob};})()
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; p.hp=99999; G.tod=13; await w(1500); const F=FAC(); const g='saints', H=HIDE[g];
+p.x=H.door.x; p.y=H.door.y+120; await w(800); F[g].convCD=0; await w(1200); const C=FACX.conv[0]; if (C) { const sup0=F[g].sup; C.tr.damage(99999, p); await w(1200); o.hit=[+sup0.toFixed(1), +F[g].sup.toFixed(1), +F[g].hunt.toFixed(2), G.drops.filter(d=>dist(d.x,d.y,C.tr.x,C.tr.y)<80).length, G.peds.filter(q=>q.gang===g&&q.state==='fight').length]; }
+F[g].hunt=0; FACX.squads.length=0;
+// squad over 40s
+const S0=G.t; F.vipers.hunt=3; F.vipers.hitCD=0; const sp=randStreetPoint(0,99999,TILE.WALK); p.x=sp.x; p.y=sp.y; await w(1200); o.squad=FACX.squads.map(s=>Math.round(dist(s.c.x,s.c.y,p.x,p.y))); const tr=[]; for(let i=0;i<8;i++){ await w(5000); tr.push(FACX.squads.map(s=>Math.round(dist(s.c.x,s.c.y,p.x,p.y))).join('/')+':'+G.peds.filter(q=>q.gang==='vipers'&&q.state==='fight'&&q.target===p).length); } o.squadTrack=tr;
+// fight: find a block of kings turf, stand there
+const blk=W.blocks.find(b=>DISTRICTS[b.d].gang==='kings'); p.x=(blk.bx+6)*T; p.y=(blk.by+6)*T; if(sceneSolid(Math.floor(p.x/T),Math.floor(p.y/T))){ const s=facSpotNear(p.x,p.y,10,300); p.x=s.x; p.y=s.y; }
+G.heat=0; await w(600); o.here=[facGangAt(p.x,p.y), nearSafe(p.x,p.y), stars(), facRivals('kings')]; G.facFightCD=0; await w(1200); o.fight=FACX.fights.map(f=>f.a+' vs '+f.b+' '+f.home.length+'/'+f.att.length); await w(15000); o.fightAfter=FACX.fights.map(f=>f.home.filter(q=>!q.dead).length+'/'+f.att.filter(q=>!q.dead).length+' hp '+f.home.concat(f.att).map(q=>q.hp|0).join(',')); return o;})()

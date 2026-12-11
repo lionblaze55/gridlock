@@ -1,3 +1,6 @@
+import os as _os
+REPO = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))  # the repository root
+CHROMEARG = {'executable_path': _os.environ['CHROME']} if _os.environ.get('CHROME') else {}  # set CHROME=/path/to/chrome to use an installed browser
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 JS = """async()=>{ const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player; p.x=8300; p.y=4224; const out={};
@@ -12,7 +15,7 @@ JS = """async()=>{ const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.playe
   out.bust=await run('bust'); out.death=await run('death'); return out }"""
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(**CHROMEARG)
         for f in sys.argv[1:]:
             pg = await (await b.new_context(viewport={'width':844,'height':390}, has_touch=True, is_mobile=True)).new_page(); errs=[]
             pg.on('pageerror', lambda e: errs.append(str(e)[:200]))

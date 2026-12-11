@@ -1,4 +1,5 @@
 // ================= SHOPS WITH CHARACTER: every store type gets its own floor plan, shelves stocked with its own wares · BIKES & BOARDS you can buy or take =================
+// Every kind of shop gets its own floor plan, shelves and goods. Also bicycles and skateboards.
 Object.assign(ITEMS, { beer: { n: 'Beer', v: 6, w: 1, k: 'food', e: '🍺', heal: 5, drunk: 8 }, whiskey: { n: 'Whiskey', v: 40, w: 1, k: 'food', e: '🥃', heal: 5, drunk: 22 }, pills: { n: 'Painkillers', v: 35, w: 1, k: 'med', e: '💊', heal: 40 } });
 // skateboard you can ride
 CAR_TYPES.skate = { name: 'Skateboard', custom: 1, two: 1, rider: 1, pedal: 1, nohelm: 1, L: 12, W: 5, max: 320, acc: 300, steer: 4.2, grip: 9, hp: 20, mass: .08, off: .25, wl: 2.4, wt: 1.4, seat: 6, bar: 7.5, cols: ['#ff5722', '#3949ab', '#212121', '#00897b', '#f06292', '#ffb300'] };

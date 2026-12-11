@@ -1,4 +1,8 @@
 // ================= AUDIO ENGINE =================
+// Everything you hear is synthesised with the Web Audio API; there are no sound files.
+// Snd: sound effects (positional, panned and faded by distance from Snd.listener, which follows the camera).
+// Music/Radio: procedurally generated songs per station (STATIONS), built from scales, chord progressions and drum KITS.
+// Audio only starts after the first tap or key press (browsers block it before that): see Snd.init().
 const Snd = {
   ctx: null, master: null, sfx: null, mus: null, amb: null, noise: null, brown: null, vol: store.get('gl_vol', .8), mvol: store.get('gl_mvol', .5), avol: store.get('gl_avol', .7),
   listener: { x: 0, y: 0 }, L: {}, timers: {}, lastVoice: 0,

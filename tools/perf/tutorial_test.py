@@ -1,11 +1,14 @@
+import os as _os
+REPO = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))  # the repository root
+CHROMEARG = {'executable_path': _os.environ['CHROME']} if _os.environ.get('CHROME') else {}  # set CHROME=/path/to/chrome to use an installed browser
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(**CHROMEARG)
         ctx = await b.new_context(viewport={'width':844,'height':390}, has_touch=True, is_mobile=True, device_scale_factor=2)
         pg = await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
-        await pg.goto('file:///home/claude/gridlock/gridlock.html'); await pg.wait_for_timeout(1000); await pg.click('text=Play Solo'); await pg.wait_for_timeout(3500)
+        await pg.goto('file://' + REPO + '/gridlock.html'); await pg.wait_for_timeout(1000); await pg.click('text=Play Solo'); await pg.wait_for_timeout(3500)
         out={}
         out['intro'] = await pg.evaluate("(()=>{ const e=document.getElementById('tutbox'); return e && e.classList.contains('show') ? e.innerText : null })()")
         await pg.screenshot(path='/tmp/perf/tut_intro.png')

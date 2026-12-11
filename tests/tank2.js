@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; await w(2500); o.tanksFar=G.cars.filter(c=>c.type==='tank').length; p.x=18*T; p.y=36*T; await w(1500); o.atGate=G.cars.filter(c=>c.type==='tank').map(c=>Math.round(c.x/T)+','+Math.round(c.y/T)); return o;})()

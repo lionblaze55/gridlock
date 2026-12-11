@@ -1,0 +1,1 @@
+(async()=>{ unitGive('eng_i4',.4); const a=lcList('eng_i4').slice(); unitGive('gearbox',.6); return {i4:a, gb:lcList('gearbox').slice(), have:partHave('eng_i4'), stash:G.stash.items.eng_i4, plc:JSON.stringify(PLC()).slice(0,200)};})()

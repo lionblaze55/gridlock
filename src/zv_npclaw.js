@@ -1,4 +1,5 @@
 // ================= THE LAW APPLIES TO EVERYONE: NPCs who assault you (or others) get chased, cuffed or shot by cops =================
+// The police deal with NPCs too: anyone who attacks you or someone else can be chased, cuffed or shot.
 const isCopP = q => q && (q.role === 'cop' || q.role === 'swat');
 const npcAttacker = by => by instanceof Ped && !by.isPlayer && !by.isRemote && !isCopP(by) && !by.dead ? by : null;
 function npcOffense(a, victim, n, kind) {

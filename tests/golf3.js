@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const L=W.links; G.tod=15; G.player.x=L.tee1.x-120; G.player.y=L.tee1.y; await w(800); G.cash=5000; golfStart(); await w(800); const gf=G.golf; Input.held.swing=true; await w(800); Input.held.swing=false; await w(1300); return {state:gf.state, z:Math.round(gf.ball.z), strokes:gf.strokes};})()

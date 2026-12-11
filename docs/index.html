@@ -7,9 +7,10 @@
 <meta name="description" content="A top-down open-world crime game for phones and the browser, in the spirit of the original GTA games. Free and open source.">
 <meta property="og:title" content="Gridlock: San Varro">
 <meta property="og:description" content="A top-down open-world crime game for phones and the browser. Play it free in your browser or on Android.">
-<meta property="og:image" content="img/street.jpg">
+<meta property="og:image" content="https://lionblaze55.github.io/gridlock/img/street.jpg">
 <link rel="icon" href="img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #0d1219; --panel: #141b25; --line: #253141; --text: #e8edf3; --dim: #9aa7b7; --gold: #f2c230; --red: #e5483a; }
@@ -19,7 +20,7 @@
   a { color: var(--gold); }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
   header { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
-  header::before { content: ""; position: absolute; inset: 0; background: url(img/night.jpg) center/cover; opacity: .28; filter: saturate(1.2); }
+  header::before { content: ""; position: absolute; inset: 0; background: url(img/night.jpg) center/cover; background-image: image-set("img/night.webp" type("image/webp"), "img/night.jpg" type("image/jpeg")); opacity: .28; filter: saturate(1.2); }
   header::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,18,25,.2), var(--bg) 96%); }
   .hero { position: relative; z-index: 1; padding-top: 72px; padding-bottom: 56px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
   .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
@@ -35,7 +36,7 @@
   .btn.apk { background: transparent; color: var(--text); border-color: #3a4757; }
   .btn.apk:hover { border-color: var(--gold); }
   .meta { margin-top: 14px; font-size: 14px; color: var(--dim); }
-  .shot { border-radius: 14px; border: 2px solid #2c3949; box-shadow: 0 18px 40px rgba(0,0,0,.55); width: 100%; display: block; }
+  .shot { height: auto; border-radius: 14px; border: 2px solid #2c3949; box-shadow: 0 18px 40px rgba(0,0,0,.55); width: 100%; display: block; }
   section { padding: 56px 0; border-bottom: 1px solid var(--line); }
   h2 { font: 26px Bungee, Impact, sans-serif; margin: 0 0 8px; color: var(--text); }
   .sub { color: var(--dim); margin: 0 0 28px; }
@@ -63,16 +64,17 @@
 <header>
   <div class="wrap hero">
     <div>
-      <div class="brand"><img src="img/icon.png" alt=""><span>FREE · OPEN SOURCE · v2.07</span></div>
+      <div class="brand"><img src="img/icon.png" alt=""><span>FREE · OPEN SOURCE · v{{VERSION}}</span></div>
       <h1>Gridlock<small>San Varro</small></h1>
       <p class="lead">A top-down crime game in the spirit of the first GTA games. Steal a car, take jobs from ringing payphones, stay a step ahead of the cops, and slowly buy your way up in a city that keeps going without you.</p>
       <div class="btns">
         <a class="btn play" href="play/">▶ Play in your browser</a>
         <a class="btn apk" href="https://github.com/lionblaze55/gridlock/raw/main/android/apk/Gridlock-SanVarro.apk">⬇ Android APK</a>
+        <a class="btn apk" href="wiki/">📖 Wiki</a>
       </div>
       <p class="meta">Works on phones and computers. Nothing to sign up for, and your progress saves in the browser.</p>
     </div>
-    <img class="shot" src="img/street.jpg" alt="Downtown San Varro from above: a busy crossroads with people on the sidewalks">
+    <picture><source srcset="img/street.webp" type="image/webp"><img class="shot" src="img/street.jpg" width="1280" height="592" fetchpriority="high" alt="Downtown San Varro from above: a busy crossroads with people on the sidewalks"></picture>
   </div>
 </header>
 
@@ -96,8 +98,8 @@
     <h2>Screenshots</h2>
     <p class="sub">Day and night, rain and clear skies, a whole city plus the countryside around it.</p>
     <div class="gallery">
-      <figure><img class="shot" src="img/night.jpg" alt="Driving through downtown at night with headlights on" loading="lazy"><figcaption>Downtown after dark.</figcaption></figure>
-      <figure><img class="shot" src="img/chase.jpg" alt="Police closing in on the player outside a diner" loading="lazy"><figcaption>Two stars, and the police are not in the mood.</figcaption></figure>
+      <figure><picture><source srcset="img/night.webp" type="image/webp"><img class="shot" src="img/night.jpg" width="1280" height="592" loading="lazy" decoding="async" alt="Driving through downtown at night with headlights on"></picture><figcaption>Downtown after dark.</figcaption></figure>
+      <figure><picture><source srcset="img/chase.webp" type="image/webp"><img class="shot" src="img/chase.jpg" width="1280" height="592" loading="lazy" decoding="async" alt="Police closing in on the player outside a diner"></picture><figcaption>Two stars, and the police are not in the mood.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -106,7 +108,7 @@
   <div class="wrap two">
     <div>
       <h2>Controls</h2>
-      <p class="sub">New players get short tips the first time through. You can skip them, and turn them back on in Settings.</p>
+      <p class="sub">New players get short tips the first time through. You can skip them, and turn them back on in Settings. The <a href="wiki/Controls.html">wiki</a> has the full list.</p>
       <table>
         <tr><td>Move</td><td>Drag on the left side of the screen, or <kbd>WASD</kbd></td></tr>
         <tr><td>Punch / shoot</td><td>The big red button, or click / <kbd>J</kbd></td></tr>
@@ -133,7 +135,7 @@
 <pre>git clone https://github.com/lionblaze55/gridlock
 cd gridlock
 python3 tools/build.py      # puts src/*.js together into gridlock.html</pre>
-    <p>The Android project lives in <code>android/GridlockSanVarro</code>. See the <a href="https://github.com/lionblaze55/gridlock#readme">README</a> for how the pieces fit together, and the <a href="https://github.com/lionblaze55/gridlock/blob/main/CHANGELOG.md">changelog</a> for what's new.</p>
+    <p>The Android project lives in <code>android/GridlockSanVarro</code>. The <a href="wiki/dev/Architecture.html">developer pages of the wiki</a> explain how the pieces fit together, <code>tools/dev.py</code> has the everyday commands (build, lint, test, release), and the <a href="https://github.com/lionblaze55/gridlock/blob/main/CHANGELOG.md">changelog</a> lists what's new.</p>
   </div>
 </section>
 

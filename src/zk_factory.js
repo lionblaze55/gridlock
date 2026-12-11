@@ -1,4 +1,5 @@
 // ================= VARRO ASSEMBLY PLANT: town factory with an indoor forklift operator job =================
+// The factory in town and its forklift job (clock in, move pallets to bays, get paid per pallet).
 DOORCOL.factory = '#ffb300'; DOORICON.factory = '🏭'; FLOORS.factory = ['#707274', '#686a6c']; WALLTH.factory = { cap: '#37474f', face: '#8a9aa6', pat: 'corrug' };
 Object.assign(IT, { prack: { s: 1 }, conveyor: { s: 1 }, fmachine: { s: 1 }, fbay: {}, fdock: {}, pallet: {}, fkpark: {}, timeclock: { s: 1 }, fsign: {} });
 const FK_BAYS = [['A', '#ffca28'], ['B', '#29b6f6'], ['C', '#66bb6a'], ['D', '#ef5350']];

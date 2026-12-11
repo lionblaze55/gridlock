@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); G.cash=1e6; buyProperty(W.bunker.realty); const b=W.bunker; G.player.x=b.door.x; G.player.y=b.door.y+40; await w(500); enterBuilding(b); await w(1500); return {};})()

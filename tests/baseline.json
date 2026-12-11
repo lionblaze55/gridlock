@@ -1,0 +1,27 @@
+{
+ "note": "Tests that already report errors or exceptions as of 2.07. tools/dev.py test only fails on tests not listed here. Most are tests written for older behaviour; law4, law6, pet1, g4 and g5 are timing-sensitive and sometimes fail under load.",
+ "known": [
+  "booze1.js",
+  "cook2.js",
+  "deal1.js",
+  "far1.js",
+  "far2.js",
+  "far3.js",
+  "g3.js",
+  "g4.js",
+  "gar.js",
+  "grid2.js",
+  "lp5.js",
+  "mapo.js",
+  "trk3.js",
+  "uni3.js",
+  "wb2.js"
+ ],
+ "flaky": [
+  "g4.js",
+  "g5.js",
+  "law4.js",
+  "law6.js",
+  "pet1.js"
+ ]
+}

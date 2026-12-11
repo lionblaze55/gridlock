@@ -1,0 +1,2 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; G.tod=22; await w(800); G.heat=4.5; const hp0=p.hp; await w(9000); const H=G.cars.find(c=>c.copHeli); o.heli=!!H; if(!H) return o; o.d=Math.round(dist(H.x,H.y,p.x,p.y)); o.alt=+H.alt.toFixed(2); o.hp=[hp0,Math.round(p.hp)];
+p.hp=999; H.damage(9999,p); await w(4000); o.down=H.dead; o.heat=+G.heat.toFixed(1); G.heat=0; return o;})()

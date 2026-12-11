@@ -1,4 +1,11 @@
 // ================= WORLD / CITY GENERATION =================
+// Generates the city: road grid, blocks, buildings, props, parking spots, payphones, districts. Runs once at boot.
+// W holds the world. Tile arrays are flat, indexed with idx(x, y) = y * N + x:
+//   W.tile  tile kind (TILE.*)       W.timg  which tile picture to draw   W.solid  1 = blocks movement
+//   W.bmap  building index per tile  W.rur   1 = countryside tile          W.pgrid  props per tile (for collision)
+// Roads run every RSP tiles in both directions and are 4 tiles wide. Off the map edges is ocean (OCE, OCS tiles).
+// Generation is seeded, so the same city comes out every time: later files that add land do it after this, so
+// building and property IDs (which saves refer to) never move.
 const N = 484, NOLD = 420, NBX = 26, N0 = 260, NB0 = 16, RSP = 16, NB = 30, CITYX = 4, OX = 4, OY = 4; // the original 12x12 world sits at block offset (OX, OY); new land lies north and west of it
 const W = {
   tile: new Uint8Array(N * N), timg: new Uint16Array(N * N), solid: new Uint8Array(N * N), bmap: new Int16Array(N * N).fill(-1),
@@ -14,7 +21,6 @@ const roadCY = j => (i => (i * RSP + 2) * T)(j);
 function tileAt(tx, ty) { return inMap(tx, ty) ? W.tile[idx(tx, ty)] : (W.xt && W.xt.get((ty + 64) * 8192 + tx + 64)) || TILE.WATER; }
 function solidT(tx, ty) { return inMap(tx, ty) ? W.solid[idx(tx, ty)] : (W.xt && W.xt.has((ty + 64) * 8192 + tx + 64)) ? 0 : 1; }
 function solidW(x, y) { return solidT(Math.floor(x / T), Math.floor(y / T)); }
-function onRoad(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return inMap(tx, ty) && W.tile[idx(tx, ty)] === TILE.ROAD; }
 
 const DISTRICTS = {
   downtown: { name: 'Downtown', H: [4, 9], walls: [0, 1, 2, 5], gang: 'syndicate', gd: .1 },

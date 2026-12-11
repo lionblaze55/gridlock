@@ -7,21 +7,11 @@ const r5 = n => Math.round(n / 5) * 5;
 const pct = c => Math.round(c * 100) + '%';
 const condCol = c => c >= .7 ? '#57e389' : c >= .4 ? '#f2c230' : c >= .12 ? '#ff9f43' : '#ff6b6b';
 // ---- what's on a car (record or live car) ----
-function pcSlots(type, mods, missing, noEng) {
-  const out = [], se = stockEng(type), req = buildReq(type);
-  if (se && !noEng) out.push('eng');
-  for (const k in req) if (req[k] - ((missing || {})[k] | 0) > 0) out.push(k);
-  for (const k in mods || {}) if (MODOPTS[k] && !PCOSM.has(k) && mods[k] > 0) out.push('m:' + k);
-  return out;
-}
+/* pcSlots(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 const pcW = s => s === 'eng' ? 4 : s.startsWith('m:') ? .4 : (MECHW[s] || 1);
 function pcAvg(pc, slots) { let a = 0, w = 0; for (const s of slots) { a += pc[s] * pcW(s); w += pcW(s); } return w ? a / w : 1; }
 function engOf(type, mods, noEng) { if (noEng) return null; return mods && mods.swp ? ENGS[mods.swp].id : stockEng(type); }
-function slotPrice(s, type, mods) {
-  if (s === 'eng') { const e = engOf(type, mods); return e && ITEMS[e] ? ITEMS[e].v : 1500; }
-  if (s.startsWith('m:')) { const k = s.slice(2), o = MODOPTS[k] && MODOPTS[k].o[(mods || {})[k] | 0]; return (o && o[1]) || 150; }
-  return (ITEMS[s] ? ITEMS[s].v : 150) * Math.max(1, buildReq(type)[s] | 0);
-}
+/* slotPrice(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 // build / sync the per-part conditions against the car's current overall condition
 function ensurePC(o, type, condNow) {
   const mods = o.mods || {}, slots = pcSlots(type, mods, o.missing, o.noEng); const fresh = !o.pc; o.pc = o.pc || {};
@@ -63,9 +53,8 @@ function withConds(give, fn) {
 }
 const pickIdx = (a, c) => { let bi = 0, bd = 9; a.forEach((x, i) => { const d = Math.abs(x - c); if (d < bd) { bd = d; bi = i; } }); return bi; };
 function withPick(id, c, fn) { G._pick = c === undefined ? null : { id, c }; try { return fn(); } finally { G._pick = null; } }
-const avgOf = a => a && a.length ? a.reduce((x, y) => x + y, 0) / a.length : 1;
 // ---- wrap every fit / pull so conditions travel with the parts ----
-function slotFor(id) { if (id.includes(':')) return 'm:' + id.split(':')[0]; if (ITEMS[id] && id.startsWith('eng_')) return 'eng'; return id; }
+/* slotFor(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 function carryOp(t, fn, after) { const pc = tPC(t); const used = withConds(id => pc[slotFor(id)] !== undefined ? pc[slotFor(id)] : 1, fn); if (after) after(pc, used); tRecalc(t); }
 {
   const _tFit = tFit, _tPull = tPull, _pullMech = pullMech, _fitMech = fitMech, _tPullEng = tPullEng, _tFitEng = tFitEng;
@@ -89,11 +78,7 @@ function effSt(d, mods, pc) { const st = Object.assign({}, calcSt(d, mods || {})
   st.acc *= f; st.max *= (.88 + .12 * f); if (typeof st.grip === 'number') st.grip *= .82 + .18 * Math.min(1, w + .2); return st; }
 { const _am = applyMods; applyMods = function (c, m) { _am(c, m); if (c.pc && c.st) { const e = effSt(c.d, c.mods, c.pc); c.st = Object.assign({}, c.st, { max: e.max, acc: e.acc, grip: e.grip !== undefined ? e.grip : c.st.grip }); } }; }
 // what a part does compared with stock (and with a fresh one)
-function slotEffect(t, s) { const m = t.mods, pc = tOwner(t).pc || {}, cur = effSt(t.d, m, pc), wo = Object.assign({}, m), pc2 = Object.assign({}, pc);
-  if (s === 'eng') { if (wo.swp) wo.swp = 0; delete pc2.eng; } else if (s.startsWith('m:')) { wo[s.slice(2)] = 0; delete pc2[s]; } else delete pc2[s];
-  const base = effSt(t.d, wo, pc2), out = [], dp = (a, b) => Math.round((a / b - 1) * 100);
-  for (const [f, n] of [['acc', 'accel'], ['max', 'speed'], ['grip', 'grip']]) { if (typeof cur[f] !== 'number' || !base[f]) continue; const v = dp(cur[f], base[f]); if (Math.abs(v) >= 1) out.push((v > 0 ? '+' : '') + v + '% ' + n); }
-  return out.length ? out.join(', ') + ' vs ' + (s === 'eng' || s.startsWith('m:') ? 'stock' : 'new') : ''; }
+/* slotEffect(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 // ---- wear from driving: tuned engines and worn parts wear faster ----
 function wearTick(dt) { const c = pCar(); if (!c || !c.owned || c.d.pedal || c.d.boat || G.scene) return; const sp = Math.abs(c.spd || 0); if (sp < 50) return;
   if (!c.pc) ensurePC(c, c.type, c.hp / c.st.hp); const pc = c.pc, m = c.mods || {}, r = dt * Math.min(1.6, sp / 380);
@@ -115,10 +100,6 @@ function scrapLoose(id, pc0) { const a = lcList(id); if (!a.length) return; a.so
 // ---- UI helpers used by the garage screen ----
 function condTag(c) { return c === undefined ? '' : ' · ' + pct(c) + (c < REPAIR_MIN ? ' BROKEN' : c < .4 ? ' worn' : ''); }
 function fixBtn(H, t, s) { const pc = tOwner(t).pc || {}, c = pc[s]; if (c === undefined || c >= .95) return []; const price = slotPrice(s, t.type, t.mods); if (c < REPAIR_MIN) return [H.btn('Junk', () => toast('Too far gone — pull it, scrap it, fit a fresh one'), '', true)]; const cost = repairCost(price, c); return [H.btn('Fix ' + money(cost), () => fixSlot(t, s), cost > price * .45 ? 'r' : '')]; }
-function looseInfo(id) { const a = lcList(id).slice().sort((x, y) => y - x); if (!a.length) return ''; return a.length === 1 ? pct(a[0]) : a.slice(0, 5).map(pct).join(' · ') + (a.length > 5 ? ' …' : ''); }
-function looseBtns(H, id) { const a = lcList(id); if (!a.length) return []; const worst = Math.min(...a), fixable = a.filter(c => c >= REPAIR_MIN && c < .95), out = [];
-  if (fixable.length) { const w = Math.min(...fixable), cost = repairCost(loosePrice(id), w); out.push(H.btn('Fix ' + money(cost), () => fixLoose(id), cost > loosePrice(id) * .45 ? 'r' : '')); }
-  if (worst < .7) out.push(H.btn('Scrap', () => scrapLoose(id))); return out; }
 function tintRow(r, c) { if (c === undefined) return r; const s = r.querySelector('small'); if (s) { const i = s.textContent.lastIndexOf(pct(c)); if (i >= 0) s.innerHTML = s.textContent.slice(0, i).replace(/</g, '&lt;') + '<b style="color:' + condCol(c) + '">' + s.textContent.slice(i).replace(/</g, '&lt;') + '</b>'; } return r; }
 // swap a worn fitted component for a better loose one (no missing slot needed)
 function mechSwap(t, k) { const pc = tPC(t), a = lcList(k); if (!a.length) return; a.sort((x, y) => y - x); const i = G._pick && G._pick.id === k ? pickIdx(a, G._pick.c) : 0; const cur = pc[k] === undefined ? 1 : pc[k]; if (Math.abs(a[i] - cur) < .005) return toast('Same condition as the fitted one'); const have = (reqOf(t.type)[k] | 0) - (t.missing[k] | 0), nw = (cur * (have - 1) + a[i]) / Math.max(1, have); a[i] = cur; pc[k] = nw; tRecalc(t); Snd.play('ratchet'); toast('Swapped — ' + ITEMS[k].n + ' now ' + pct(nw)); doSave(true); }
@@ -132,18 +113,7 @@ function mechSwap(t, k) { const pc = tPC(t), a = lcList(k); if (!a.length) retur
 function effTag(t, s) { const e = slotEffect(t, s); return e ? ' · ' + e : ''; }
 // loose stock, unstacked: one row per condition so you pick exactly which one goes in
 function looseGroups(id) { const a = lcList(id).slice().sort((x, y) => y - x), out = []; for (const c of a) { const g = out.find(o => Math.round(o.c * 20) === Math.round(c * 20)); if (g) g.n++; else out.push({ c, n: 1 }); } return out; }
-function looseRows(H, col, t, e, se, req, M, m) { let any = 0; const mm = { d: t.d, type: t.type, mods: m };
-  const row = (icon, name, id, g, hint, fitBtn) => { any = 1; const btns = []; if (fitBtn) btns.push(fitBtn);
-    if (g.c >= REPAIR_MIN && g.c < .95) { const cost = repairCost(loosePrice(id), g.c); btns.push(H.btn('Fix ' + money(cost), () => fixLoose(id, g.c), cost > loosePrice(id) * .45 ? 'r' : '')); }
-    if (g.c < .7) btns.push(H.btn('Scrap', () => scrapLoose(id, g.c)));
-    tintRow(H.row(col, icon, name + (g.n > 1 ? ' ×' + g.n : ''), hint + ' · ' + pct(g.c) + (g.c < REPAIR_MIN ? ' BROKEN' : g.c < .4 ? ' worn' : ''), btns), g.c); };
-  if (se) for (const id of ['eng_i4', 'eng_i4t', 'eng_v6', 'eng_v8', 'eng_sc8', 'eng_ev', 'eng_bike']) { if (!partHave(id) || !ITEMS[id]) continue; const fits = engFits(t, id);
-    for (const g of looseGroups(id)) row('⚙', ITEMS[id].n, id, g, !fits ? 'Doesn\'t fit' : e === id ? 'Same engine as fitted — swap this one in' : e ? 'Swap — old engine back to stock' : 'Drop it in', fits ? H.btn(e === id ? 'Swap' : 'Fit', () => withPick(id, g.c, () => tFitEng(t, id)), 'y') : null); }
-  for (const k of MECH) { if (!partHave(k)) continue; const need = (M[k] | 0) > 0;
-    for (const g of looseGroups(k)) row('🔧', ITEMS[k].n, k, g, need ? 'This car is missing ' + M[k] : req[k] ? 'Swap with the fitted one' : 'Not used on this vehicle', need ? H.btn('Fit', () => withPick(k, g.c, () => fitMech(t, k)), 'y') : req[k] ? H.btn('Swap', () => withPick(k, g.c, () => mechSwap(t, k)), 'y') : null); }
-  const PRT = PARTS(); Object.keys(PRT).filter(id => PRT[id] > 0).sort().forEach(id => { const [k, vs] = id.split(':'), v = +vs; if (!MODOPTS[k]) return; const o = modOpts(k, mm), fits = tgtKeys(t).includes(k) && v < o.length, cur = (m[k] | 0) === v;
-    for (const g of looseGroups(id)) row('📦', partN(k, v, fits ? mm : null), id, g, !fits ? 'Doesn\'t fit' : cur ? 'Same part fitted — swap this one in' : (m[k] | 0) ? 'Swap — ' + o[m[k]][0] + ' back to stock' : 'Bolt it on', fits ? H.btn(cur ? 'Swap' : 'Fit', () => withPick(id, g.c, () => tFit(t, k, v)), 'y') : null); });
-  return any; }
+/* looseRows(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 // ---- worn / broken parts drag the resale value down ----
 function partsAdjValue(r, v) { if (!r || !r.pc) return v; let loss = 0; const m = r.mods || {};
   for (const s in r.pc) { const c = r.pc[s]; if (s.startsWith('m:')) { const k = s.slice(2), o = MODOPTS[k] && MODOPTS[k].o[m[k] | 0]; if (o && o[1]) loss += o[1] * .45 * (1 - c) * .9; } if (c < REPAIR_MIN) loss += slotPrice(s, r.type, m) * .25; }

@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const b=W.bunker; G.tod=13; G.player.x=b.door.x+FACEV[b.door.f][0]*120; G.player.y=b.door.y+FACEV[b.door.f][1]*120; await w(2500); return {f:b.door.f, w:b.w, h:b.h};})()

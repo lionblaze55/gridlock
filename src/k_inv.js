@@ -1,4 +1,7 @@
 // ================= ITEMS & INVENTORY =================
+// Items (ITEMS table), what loot drops, carrying weight, the bag (G.inv), the home stash (G.stash), dropping and
+// picking up items, and the gun basics: GUNS stats, pw(id) = the player's effective stats for a weapon (pwCalc
+// adds attachments, wear and skills), reloading, and drawing the gun in the player's hands.
 const ITEMS = {
   leaf: { n: 'Leaf', v: 30, w: 1, k: 'drug', e: '🌿' }, haze: { n: 'Haze', v: 85, w: 1, k: 'drug', e: '🟣' }, glint: { n: 'Glint', v: 190, w: 1, k: 'drug', e: '🔷' }, ember: { n: 'Ember', v: 380, w: 1, k: 'drug', e: '🔶' },
   snack: { n: 'Snack', v: 3, w: 1, k: 'food', e: '🍫', heal: 10 }, soda: { n: 'Fizzy Cola', v: 5, w: 1, k: 'food', e: '🥤', heal: 15 }, burger: { n: 'Burger', v: 8, w: 1, k: 'food', e: '🍔', heal: 30 }, apple: { n: 'Apple', v: 3, w: 1, k: 'food', e: '🍎', heal: 8 },

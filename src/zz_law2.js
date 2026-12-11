@@ -1,5 +1,5 @@
-function lawDir(a) { return Math.round(((a % TAU) + TAU) % TAU / (Math.PI / 2)) % 4; }
 // ================= A CITY THAT POLICES ITSELF: arrests you can watch, traffic stops, gang raids, people who react to bodies, and foot traffic in and out of buildings =================
+function lawDir(a) { return Math.round(((a % TAU) + TAU) % TAU / (Math.PI / 2)) % 4; }
 const LAW = { jobs: [] };
 const lawOn = () => G.mode === 'play' && !G.scene && stars() < 2;
 // ---------- helpers ----------

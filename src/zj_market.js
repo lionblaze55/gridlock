@@ -1,4 +1,6 @@
 // ================= NEW RIDES (luxury, super, pickups) · PHONE MARKETPLACE · SELLING TO SHOPS · PARTING OUT =================
+// The phone marketplace for cars (listings, offers, values), selling to shops and parting cars out.
+// zq_mkt2, zz_meet, zz_inspect and zz_online build on this.
 Object.assign(CAR_TYPES, {
   luxsedan: { name: 'Regent', L: 40, W: 18, max: 650, acc: 520, steer: 2.4, grip: 9, hp: 170, mass: 1.35, eb: 30, cols: ['#111111', '#c0c6cc', '#1b2a49', '#f4f4f4', '#5b1a26', '#2e3b33'], deco(g, L, Wd) { g.fillStyle = '#e6e9ec'; g.fillRect(L * .18, .35, L * .66, .45); g.fillRect(L * .18, Wd - .8, L * .66, .45); g.fillRect(L - 1.5, Wd * .32, 1.1, Wd * .36); g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = Wd * .35; y < Wd * .66; y += 1) g.fillRect(L - 1.4, y, .9, .35); g.fillStyle = '#f2f2f2'; g.beginPath(); g.arc(L * .955, Wd / 2, .7, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(L * .76, Wd / 2 - .3, L * .2, .6); } },
   luxsuv: { name: 'Sovereign', L: 39, W: 20, max: 610, acc: 470, steer: 2.5, grip: 8.6, hp: 210, mass: 1.6, off: .55, eb: 29, cols: ['#111111', '#f4f4f4', '#3b4a5a', '#7a6a55', '#22313f'], deco(g, L, Wd) { g.fillStyle = '#1a1a1a'; g.fillRect(L * .26, 2.5, L * .3, .6); g.fillRect(L * .26, Wd - 3.1, L * .3, .6); g.fillStyle = 'rgba(10,18,28,.85)'; g.fillRect(L * .33, Wd / 2 - 2.4, L * .18, 4.8); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(L * .34, Wd / 2 - 2, L * .06, 1); g.fillStyle = '#d9dde1'; g.fillRect(L - 1.4, Wd * .3, 1, Wd * .4); } },
@@ -74,14 +76,6 @@ function shopSellOpt(c, mkOpt, section) {
 // ---------- marketplace: listing generator ----------
 const MK_POOL = ['compact', 'compact', 'sedan', 'sedan', 'suv', 'pickup', 'pickup4', 'workpick', 'minitruck', 'jeep', 'van', 'muscle', 'muscle', 'sports', 'sports', 'luxsedan', 'luxsuv', 'coupe', 'roadster', 'super', 'limo', 'scooter', 'dirtbike', 'sportbike', 'bike', 'quad', 'hyper'];
 const MK_DESC = { good: ['Garage kept, all service records.', 'One owner, never smoked in.', 'Selling because I got a company car.', 'Runs and drives great, small door ding.', 'New tyres last month.', 'Moving out of state, priced to sell.'], meh: ['Needs a little TLC.', 'Check engine light on, probably nothing.', 'Some rust underneath, mechanically ok.', 'AC doesn\'t work, everything else fine.'], scam: ['MINT!!! no lowballers. cash only. first come first serve', 'perfect condition must sell TODAY', 'runs like new, no test drives, serious buyers only', 'flawless, im out of town so ill have it dropped off', 'like new 100%, dont ask is it available'] };
-function genListingOld(M) {
-  const type = pick(MK_POOL), d = CAR_TYPES[type], scam = Math.random() < .15, claim = scam ? .82 + Math.random() * .18 : .5 + Math.random() * .5, real = scam ? .1 + Math.random() * .3 : clamp(claim + (Math.random() - .6) * .1, .3, 1);
-  const mods = {}, add = (k, v) => { if (MODOPTS[k] && MODOPTS[k].o[v]) mods[k] = v; };
-  if (!d.two && Math.random() < .4) add('rim', rint(1, 4)); if (Math.random() < .3) add('tint', rint(1, 2)); if (Math.random() < .25) add('eng', rint(1, 2)); if (Math.random() < .12) add('tur', 1); if (!d.custom && Math.random() < .15) add('sp', rint(1, 2));
-  const vc = mktValue(type, mods, claim, 1), r = Math.random(), mult = scam ? .55 + Math.random() * .25 : r < .25 ? .62 + Math.random() * .18 : r < .75 ? .88 + Math.random() * .2 : 1.1 + Math.random() * .25;
-  const ask = r50(vc * mult), desperate = !scam && Math.random() < .2;
-  return { id: 'm' + (M.seq++), type, color: pick(d.cols), mods, claim, real, scam: scam ? 1 : 0, ask, floor: r50(ask * (scam ? .55 : desperate ? .68 + Math.random() * .08 : .8 + Math.random() * .15)), temper: Math.random(), seller: randName(), desc: scam ? pick(MK_DESC.scam) : desperate ? 'Need gone this week. ' + pick(MK_DESC.good) : claim < .7 ? pick(MK_DESC.meh) : pick(MK_DESC.good), t: M.clock, exp: M.clock + 150 + Math.random() * 360, legit: scam && Math.random() < .5 ? 0 : 1, asked: 0, hot: Math.random() < .5 };
-}
 // ---------- tick: buyers, sellers, feed ----------
 // seconds until the next buyer writes: quicker when the price is low — but never a flood, however far under value the ask is
 const waitFor = r => { const w = 55 * Math.exp(5.2 * (r - 1)); return isFinite(w) ? Math.max(25, w) : 60; };
@@ -115,25 +109,6 @@ function sellTo0(m) {
   if (!isLegitRec(r) && Math.random() < .15) { crime(.6, 'Selling a car without a title'); msg('The buyer ran the VIN. Someone tipped off the cops.', '#ff6b6b'); } doSave(true);
 }
 // buyer-side: you message a seller
-function offerSellerOld(l, price) {
-  const M = VMK(), m = { id: 'x' + (M.seq++), side: 'buy', ctype: l.type, lid: l.id, who: l.seller, t: M.clock, kind: 'wait', text: 'You: Would you take ' + money(price) + ' for the ' + CAR_TYPES[l.type].name + '?', exp: 0 };
-  M.msgs.unshift(m); l.lastOffer = price;
-  m.pend = { at: M.clock + 2 + Math.random() * 5, f: x => {
-    const ratio = price / l.ask, nm = l.seller.split(' ')[0];
-    if (price >= l.floor) { x.kind = 'deal'; x.price = price; x.exp = M.clock + 240; l.deal = price; x.text = pick(['Deal. ' + money(price) + ', come get it.', 'Ok ' + money(price) + ' works. Send it and it\'s yours.', 'Fine, ' + money(price) + '. Today only.']); return mkNote(nm + ' accepted your offer!'); }
-    if (price >= l.floor * .86) { const c = r50(Math.max(l.floor, (l.floor + l.ask) / 2 - (l.ask - l.floor) * .25)); x.kind = 'deal'; x.price = c; x.exp = M.clock + 240; x.text = 'I can\'t go that low. ' + money(c) + ' and it\'s yours.'; l.deal = c; return mkNote(nm + ' countered at ' + money(c)); }
-    const mad = clamp((.82 - ratio) * 1.5 + l.temper * .3 + (l.lowballs | 0) * .22, .05, .92); l.lowballs = (l.lowballs | 0) + 1;
-    if (Math.random() < mad) { x.kind = 'mad'; x.done = 1; M.blocked.push(l.id); x.text = pick(['Are you serious?? ' + money(price) + '? Blocked.', 'LOL no. Don\'t message me again.', 'Lowballers like you are why I hate selling stuff. Blocked.', 'Insulting. Bye. 🚫', 'Read the ad. NO LOWBALLERS. Blocked.']); return mkNote(nm + ' blocked you'); }
-    x.kind = 'info'; x.done = 1; x.text = pick(['No.', 'Not even close.', 'Asking is ' + money(l.ask) + ' for a reason.', 'Lol. No.', 'I\'ve had better offers.']); mkNote(nm + ' replied');
-  } };
-}
-function askSellerOld(l) {
-  const M = VMK(), m = { id: 'x' + (M.seq++), side: 'buy', ctype: l.type, lid: l.id, who: l.seller, t: M.clock, kind: 'wait', text: 'You: Any problems with it? Can you send more pictures?' }; M.msgs.unshift(m); l.asked = 1;
-  m.pend = { at: M.clock + 2 + Math.random() * 4, f: x => { x.kind = 'info'; x.done = 1; const nm = l.seller.split(' ')[0];
-    if (l.scam) x.text = Math.random() < .65 ? pick(['no problems. pictures are in the ad', 'its perfect bro, serious buyers only', 'cash only. no more pics, its in storage', 'why does everyone ask that. its MINT', 'i will have my cousin drop it off, pay first']) : pick(['Runs perfect, no issues at all.', 'Like new, never had a problem.']);
-    else x.text = l.real >= .85 ? pick(['Nothing at all, sending pics now 📸 — clean inside and out.', 'Just a tiny scratch on the bumper, here\'s a photo.', 'No issues. Happy to show you the service book.']) : l.real >= .6 ? pick(['Some scratches and the brakes squeak a bit. Price reflects it.', 'Paint is faded on the hood, mechanically sound.', 'Small dent on the side, here are pics.']) : pick(['Honestly it needs work — engine knocks when cold.', 'It\'s rough, I\'ll be upfront. Good project car.', 'Rust and a slipping clutch. Priced for that.']);
-    if (l.legit === 0 && !l.scam) x.text += ' No title though.'; mkNote(nm + ' replied'); } };
-}
 function buyListing0(l, price) {
   const M = VMK(); if (!payAny(price)) return false; M.feed = M.feed.filter(x => x !== l); for (const x of M.msgs) if (x.lid === l.id && !x.done) { x.done = 1; if (x.kind === 'deal') x.text += '  ✓ bought'; }
   const d = CAR_TYPES[l.type], got = giveCar({ type: l.type, color: l.color, mods: l.mods, cond: l.real, legit: l.legit, missing: l.missing, noEng: l.noEng }, 'Your ' + d.name + ' from ' + l.seller.split(' ')[0] + ' was dropped off nearby.');
@@ -192,13 +167,6 @@ function marketTabQ(H) {
   }
 }
 // ---------- phone: my garage (store / call up cars from anywhere) ----------
-function garageCol(H) {
-  const L = myCars(), c = H.col('My garage ' + L.length + '/' + garCap()), slots = garSlots(), near = homeNear() || G.scene, k = myNearCar();
-  if (k && !k.d.boat) H.row(c, '🅿', (k.driver ? 'This ' : 'Your ') + k.d.name, near ? 'You are close to home — storing is free' : 'Tow it home · $150', [H.btn('Store', () => storeCarAny(k), 'y', garUsed() >= garCap() || (!near && !canPay(150)))]);
-  H.row(c, '🏠', 'Space: ' + slots.map(s => s[0] + ' ' + s[1]).join(' · '), 'Bigger properties come with bigger garages', []);
-  { const gs = homeGarages(), o = herePos(), g = gs.slice().sort((a, b) => dist2(a.x, a.y, o.x, o.y) - dist2(b.x, b.y, o.x, o.y))[0]; if (g) H.row(c, '🅿', 'Nearest garage pad', 'Drive onto the blue GARAGE pad outside your home to store or take out cars', [H.btn('GPS', () => { setNav({ x: g.x, y: g.y, name: 'Your garage' }); Panel.close(); }, 'y')]); }
-  if (!L.length) H.empty(c, 'Nothing stored. Stand next to (or sit in) a car you own and tap Store.');
-  L.forEach((r, i) => { const d = CAR_TYPES[r.type]; if (!d) return; const listed = G.save.mkt && G.save.mkt.list.some(l => l.gid === r.id); thumbRow(H, c, r.type, recColor(r), r.mods, d.name + (listed ? ' · for sale' : ''), condWord(r.cond === undefined ? 1 : r.cond) + (isLegitRec(r) ? ' · clean title' : ' · no title'), [H.btn(near ? 'Bring out' : 'Deliver $100', () => { if (G.scene) return toast('Go outside first'); if (!near && !payAny(100)) return; deliverCar(i); }, 'y', !G.scene && !near && !canPay(100))]); });
-}
+/* garageCol(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
 
 const mktUnread = () => { const M = G.save && G.save.mkt; return M ? M.msgs.reduce((n, m) => n + (m.unread ? 1 : 0), 0) : 0; };

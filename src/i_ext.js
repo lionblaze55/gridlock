@@ -1,4 +1,7 @@
 // ================= TIME, WEATHER, LIGHTING =================
+// Time of day and weather (G.tod is the hour as a float, G.weather.rain 0..1), night lighting (lightPass draws a
+// light map at half resolution and multiplies it over the scene; lights are pushed with pushLight), shadows from
+// the sun, and the original garage / car tuning screen.
 G.tod = 15.5; G.day = 0; G.weather = { rain: 0, target: 0, t: 200 }; G.drugs = { leaf: 0, haze: 0, glint: 0, ember: 0 }; G.lights = []; G.facePolys = [];
 function hash01(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; }
 function darkness() { const t = G.tod; if (t >= 7 && t < 17.5) return 0; if (t >= 17.5 && t < 20.5) return (t - 17.5) / 3; if (t >= 4.5 && t < 7) return 1 - (t - 4.5) / 2.5; return 1; }
@@ -161,11 +164,9 @@ function closeGarage() {
   if (GAR.spent > 0 && c.mods) { G.save.ride = { type: c.type, mods: c.mods, legit: c.legit ? 1 : 0 }; c.isRide = 1; doSave(true); msg('Saved as your ride. It\'ll be parked at your apartment next time you play.', '#2ecc71'); }
   G.inGarage = GAR.z; GAR = null;
 }
-function carValue(c) { return { tractor: 500, bike: 900, compact: 300, sedan: 450, taxi: 400, sports: 1500, muscle: 1100, van: 600, pickup: 700, truck: 900, cop: 1300, swat: 2600 }[c.type] || 400; }
+/* carValue(): replaced by the version in n_veh.js (only the last declaration of a function is used) */
 function modsValue(m) { let v = 0; if (!m) return 0; for (const k in MODOPTS) if (m[k]) v += (MODOPTS[k].o[m[k]] || [0, 0])[1]; return v + (m.p ? 150 : 0) + (m.s ? 100 : 0); }
-function statBars(c) {
-  const s = c.st; return [['Top speed', s.max / 1000], ['Acceleration', s.acc / 1250], ['Handling', (s.grip / 14 + s.steer / 4) / 2], ['Braking', s.brk / 2400], ['Armor', s.hp / 500]];
-}
+/* statBars(): replaced by the version in n_veh.js (only the last declaration of a function is used) */
 function drawGaragePreview(c) {
   const cv2 = document.getElementById('gprev'), g = cv2.getContext('2d'), w = cv2.width, h = cv2.height;
   const bg = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .6); bg.addColorStop(0, '#3a3f4b'); bg.addColorStop(1, '#0d0f14'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -177,7 +178,7 @@ function drawGaragePreview(c) {
   g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(w / 2 + 6, h / 2 + 8, dw * .45, dh * .38, 0, 0, TAU); g.fill();
   g.imageSmoothingEnabled = true; g.drawImage(spr, x, y, dw, dh);
 }
-function calcSt(d, m) { m = m || {}; const eng = m.eng || 0, tur = m.tur || 0, hnd = m.hnd || 0, brk = m.brk || 0, arm = m.arm || 0; return { max: d.max * (1 + .07 * eng + .06 * tur), acc: d.acc * (1 + .13 * eng + .2 * tur), grip: d.grip * (1 + .13 * hnd + .03 * (m.sp ? 1 : 0) + .03 * (m.sk || 0)), steer: d.steer * (1 + .07 * hnd), brk: 1200 * (1 + .3 * brk), hp: d.hp * (1 + .4 * arm) }; }
+/* calcSt(): replaced by the version in zl_moto.js (only the last declaration of a function is used) */
 function renderGarage() {
   if (!GAR) return; const c = GAR.c, m = c.mods || {}, box = gEl(), pv = GAR.pv;
   box.querySelector('.gcash').textContent = money(G.cash);

@@ -12,7 +12,6 @@ const LABREC = [
   { id: 'ember', ing: { glint: 1, supplies: 2 }, out: 2, diff: 1.9, note: 'The hard stuff. Tight window, real fire risk.' },
 ];
 const CK = { s: null };
-function labHas(k, n) { const L = srcList(); return have(k, L) >= n; }
 PMODES.lab = function (H) {
   const S = CK.s; H.title.textContent = '⚗ Home lab';
   if (S) { const c = H.col('Cooking ' + ITEMS[S.r.id].n + ' — keep it in the green');
@@ -38,9 +37,7 @@ setInterval(() => { const S = CK.s; if (!S) return; if (Panel.mode !== 'lab') { 
   S.v += (Math.random() - .5) * .022 * S.r.diff + (S.x > .5 ? .002 : -.002); S.v *= .97; S.x += S.v * dt * 10; if (S.x < 0) { S.x = 0; S.v = 0; } if (S.x > 1) { S.x = 1; S.v = 0; }
   S.n++; if (Math.abs(S.x - S.zc) < w / 2) S.good++; if (Math.random() < .05) Snd.play('fire', undefined, undefined, .25); cookPaint();
   if (S.t >= S.dur) { CK.s = null; cookDone(S, S.good / S.n); } }, 60);
-function cookDone(S, q) { const r = S.r, it = ITEMS[r.id], p = G.player;
-  if (q < .28 && Math.random() < .3 + (.28 - q) * 2 * r.diff * .5) { CK.last = `${it.n} — botched (${Math.round(q * 100)}% clean). It went up in flames.`; Panel.close(); Snd.play('boom'); G.cam.shake = 8; for (let i = 0; i < 14; i++) spawnFx('fire', p.x + rnd(-30, 30), p.y - 40 + rnd(-20, 20)); for (let i = 0; i < 10; i++) spawnFx('smoke', p.x + rnd(-40, 40), p.y - 40); hurtPlayer(14 + r.diff * 6, null, 'fire'); msg('The batch caught fire! Everything in the pot is gone.', '#ff6b6b'); return; }
-  const n = Math.max(1, Math.round(r.out * (.5 + q * 1.1))); giveTo(r.id, n); CK.last = `${it.n} ×${n} (${Math.round(q * 100)}% clean)`; Snd.play('mission'); toast(`Cooked ${it.n} ×${n} — ${q > .8 ? 'flawless batch' : q > .55 ? 'solid batch' : 'rough batch'}`); Panel.render(); }
+/* cookDone(): replaced by the version in zz_cook.js (only the last declaration of a function is used) */
 // ---------- using ----------
 const DFX = {
   leaf: { dur: 45, load: 1, n: 'Mellow', col: [76, 175, 80], txt: ['Ahh. Everything\'s fine.', 'Whoa… colors.', 'You could really go for a hot dog.'] },

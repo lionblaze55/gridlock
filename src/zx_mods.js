@@ -1,4 +1,5 @@
 // ================= MODDED CARS ON THE STREET: lots of rides have rims, wings, neon, tunes — and the odd full build =================
+// Gives cars on the street random mods (rims, wings, neon, tunes) so traffic looks varied.
 const NOMOD = new Set(['cop', 'swat', 'taxi', 'bus', 'ambulance', 'firetruck', 'truck', 'dump', 'boxtruck', 'tractor', 'tank', 'armored']);
 function streetMods(c, district) {
   const t = c.type, d = c.d; if (NOMOD.has(t) || d.boat || d.pedal || c.mods && Object.keys(c.mods).length) return;

@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); G.cash=1e6; const r=W.realty.find(r=>r.name==="Dottie's Diner"); buyProperty(r); const a=aptB(); G.player.x=a.door.x+300; G.player.y=a.door.y+200; G.settings.miniZoom=0; await w(2500); return {};})()

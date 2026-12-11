@@ -1,4 +1,5 @@
 // ================= WATER: cars that go in sink, people swim, and you can swim out to boats =================
+// Water: cars that drive in sink, people swim (slowly), and you can swim to a boat and get in.
 const isSwimT = (tx, ty) => { if (tx < -2 || ty < -2 || tx >= N + OCE || ty >= N + OCS) return false; return tileAt(tx, ty) === TILE.WATER; };
 const inWater = (x, y) => !G.scene && isSwimT(Math.floor(x / T), Math.floor(y / T));
 const swimmerSolid = (tx, ty) => sceneSolid(tx, ty) && !isSwimT(tx, ty);

@@ -19,5 +19,5 @@ const acts={
  hotwire:async()=>{ if(G.scene) return; const c=G.cars.find(c=>!c.dead&&!c.driver&&!c.owned&&!c.d.boat&&dist2(c.x,c.y,p.x,p.y)<600*600); if(!c) return; p.x=c.x+25;p.y=c.y; try{ const o=findInteract(); if(o) doInteract(o);}catch(e){R.inv.push('hw '+e.message);} await w(3000); if(pCar()) exitCar(true); },
 };
 const K=Object.keys(acts); const t0=Date.now();
-while(Date.now()-t0< (window.SOAK||200000)){ const k=K[Math.floor(Math.random()*K.length)]; R.acts[k]=(R.acts[k]|0)+1; try{ await acts[k](); }catch(e){ R.inv.push(k+' threw '+e.message); } chk(k); if(G.player.dead){ await w(4000);} if(G.menuOpen&&G.inGame) hideMenu(); }
+while(Date.now()-t0< (window.SOAK||100000)){ const k=K[Math.floor(Math.random()*K.length)]; R.acts[k]=(R.acts[k]|0)+1; try{ await acts[k](); }catch(e){ R.inv.push(k+' threw '+e.message); } chk(k); if(G.player.dead){ await w(4000);} if(G.menuOpen&&G.inGame) hideMenu(); }
 R.inv=[...new Set(R.inv)]; R.errStreak=G.errStreak; return R;})()

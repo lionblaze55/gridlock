@@ -18,7 +18,6 @@ const facSup = g => { const F = FAC()[g]; return F ? F.sup : 60; };
 const facRivals = g => (G.save.facWars || []).filter(p => p.includes(g)).map(p => p[0] === g ? p[1] : p[0]);
 const facPriceMul = g => { const s = facSup(g); return s < 25 ? 1.8 : s < 45 ? 1.25 : s > 80 ? .9 : 1; };
 const facOut = g => facSup(g) < 12;
-const facSupWord = s => s < 12 ? 'dry' : s < 30 ? 'short' : s < 60 ? 'steady' : s < 85 ? 'well stocked' : 'flush';
 
 // ---------- hideouts ----------
 const HIDE = {};

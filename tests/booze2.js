@@ -1,0 +1,5 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const o={}; G.cash=10000; G.tod=22; const x0=G.player.x,y0=G.player.y; drink(.31); await w(4000); o.moved=Math.round(dist(x0,y0,G.player.x,G.player.y)); o.dlg=document.querySelector('#dlg').innerText.slice(0,120); o.cash=G.cash; o.bac=+G.bac.toFixed(2); closeDialog();
+// wager
+const L=W.links; G.player.x=L.tee1.x+200; G.player.y=L.tee1.y-60; await w(1500); const q=G.peds.find(q=>q.member); q.offer='wager'; talkTo(q); await w(150); const b=[...document.querySelectorAll('#dlg button')].find(b=>b.textContent.includes('1,500')); b.click(); await w(300); o.wager=G.golf&&G.golf.wager&&[G.golf.wager.name,G.golf.wager.stake,G.golf.wager.scores.join('')]; golfEnd(1); await w(200); o.end=document.querySelector('#dlg').innerText.slice(0,160); closeDialog();
+// own something & check green
+const r=W.realty.find(r=>r.kind==='biz'); G.cash=1e6; buyProperty(r); await w(1500); const pois=mapPOIs().filter(p=>p.c==='#2ecc71').map(p=>p.n); o.green=pois; return o;})()

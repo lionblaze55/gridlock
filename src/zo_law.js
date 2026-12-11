@@ -1,4 +1,5 @@
 // ================= LAW II: surrender & arrest (cops warn before they shoot), charges and fines · titles ==================
+// Surrendering and getting arrested, charges and fines (FINES), when cops may shoot, and forged car titles.
 // ---------- rap sheet ----------
 function crime(sev, label) { const h0 = G.heat, r0 = (G.reports || []).length; crimeT(sev, label); if (G.heat > h0 + .001 || (G.reports || []).length > r0) { const R = G.rap || (G.rap = []); const k = label || 'Disorderly conduct', e = R.find(x => x.k === k); if (e) { e.n++; e.sev = Math.max(e.sev, sev); } else R.push({ k, n: 1, sev }); } }
 const FINES = [[/killing a cop/i, 6000], [/murder/i, 2000], [/assault/i, 700], [/armed robbery/i, 1500], [/stealing a police|jacking a cop/i, 1800], [/grand theft/i, 800], [/drug/i, 1200], [/title fraud/i, 1000], [/chop/i, 900], [/gunfire|shots/i, 500], [/robbery|safecracking|burglary/i, 900], [/theft/i, 300], [/vandal/i, 200], [/trespass/i, 150], [/wire fraud/i, 600]];

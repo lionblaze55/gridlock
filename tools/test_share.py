@@ -1,11 +1,14 @@
+import os as _os
+REPO = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))  # the repository root
+CHROMEARG = {'executable_path': _os.environ['CHROME']} if _os.environ.get('CHROME') else {}  # set CHROME=/path/to/chrome to use an installed browser
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-H='file:///home/claude/gridlock/gridlock.html'
+H='file://' + REPO + '/gridlock.html'
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
+        b = await p.chromium.launch(**CHROMEARG, args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
         ctx = await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=1, has_touch=True, is_mobile=True)
-        await ctx.add_init_script(path='/home/claude/gridlock/tools/mock_room.js')
+        await ctx.add_init_script(path=REPO + '/tools/mock_room.js')
         errs=[]
         A = await ctx.new_page(); B = await ctx.new_page()
         for pg,n in ((A,'A'),(B,'B')):

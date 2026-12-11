@@ -1,3 +1,6 @@
+import os as _os
+REPO = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))  # the repository root
+CHROMEARG = {'executable_path': _os.environ['CHROME']} if _os.environ.get('CHROME') else {}  # set CHROME=/path/to/chrome to use an installed browser
 import asyncio, sys, json, statistics
 from playwright.async_api import async_playwright
 RNG="Math.random=(()=>{let s=12345;return()=>{s=(Math.imul(s,1103515245)+12345)>>>0;return s/4294967296;}})();"
@@ -16,7 +19,7 @@ async def one(b, html, thr, night, crowd=False):
 async def main():
     htmls = sys.argv[1].split(','); thr = int(sys.argv[2]) if len(sys.argv)>2 else 0; night = len(sys.argv)>3 and 'night' in sys.argv[3]; crowd = len(sys.argv)>3 and 'crowd' in sys.argv[3]
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(**CHROMEARG)
         res = {h:[] for h in htmls}
         for rep in range(3):
             for h in htmls: res[h].append(await one(b, h, thr, night, crowd))

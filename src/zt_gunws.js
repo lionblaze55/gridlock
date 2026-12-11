@@ -1,4 +1,5 @@
 // ================= HOME GUN WORKSHOP: strip and fit attachments yourself, only with parts you own =================
+// Gun attachments you own can be fitted and removed at the bench at home.
 const GPARTS = () => G.save.gparts || (G.save.gparts = {});
 const GSLOTS = Object.keys(WSLOTS).filter(s => s !== 'skin');
 const gpFits = (id, s, v) => v > 0 && WSLOTS[s] && WSLOTS[s].o[v] && (WSLOTS[s].o[v][2] || []).includes(id);

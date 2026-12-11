@@ -1,4 +1,6 @@
 // ================= BREAKING INTO PARKED CARS: locks, smashed windows, alarms, and a fiddly hotwire =================
+// Getting into parked cars. Since 2.06 ordinary cars just start; expensive ones (carTier >= 2) are locked and
+// need the window smashed (which can set off the alarm) and a hotwire timing game.
 const carTier = c => { const v = CARVAL[c.type] || 400; return v >= 30000 ? 3 : v >= 9000 ? 2 : v >= 3500 ? 1 : 0; }; // 0 beater … 3 high-end
 const needsBreakIn = c => c && !c.dead && !c.driver && !c.owned && !c.deadIgn && !c.remote && !c.d.pedal && !c.wired && !(c.ai && c.ai.mode === 'traffic');
 function tryEnterCar(c) {

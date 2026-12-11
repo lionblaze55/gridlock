@@ -1,0 +1,2 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); G.tod=13; const p=G.player; const types=['compact','sedan','sports','muscle','commuter','kei','classic','electric','convertible','bruiser','minivan','camper','panelvan','icecream','shuttle','suv','hatch','wagon','taxi','cop']; G.cars.forEach(c=>{if(!c.owned) c.gone=1;}); await w(200);
+const x0=p.x, y0=p.y; types.forEach((t,i)=>{ const c=new Car(t, x0-420+(i%5)*210, y0-260+Math.floor(i/5)*140, 0); c.ai={mode:'parked'}; c.persist=1; G.cars.push(c); }); G.settings.zoom=1; await w(1500); return {};})()

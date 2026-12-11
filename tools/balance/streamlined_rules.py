@@ -1,10 +1,13 @@
+import os as _os
+REPO = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..'))  # the repository root
+CHROMEARG = {'executable_path': _os.environ['CHROME']} if _os.environ.get('CHROME') else {}  # set CHROME=/path/to/chrome to use an installed browser
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 async def run(b, W, H):
     ctx = await b.new_context(viewport={'width':W,'height':H}, has_touch=True, is_mobile=True, device_scale_factor=2)
     pg = await ctx.new_page(); errs=[]
     pg.on('pageerror', lambda e: errs.append(str(e)[:300])); pg.on('console', lambda m: errs.append('C '+m.text[:200]) if m.type=='error' and 'font' not in m.text.lower() else None)
-    await pg.goto('file:///home/claude/gridlock/gridlock.html'); await pg.wait_for_timeout(1000); await pg.click('text=Play Solo'); await pg.wait_for_timeout(2200)
+    await pg.goto('file://' + REPO + '/gridlock.html'); await pg.wait_for_timeout(1000); await pg.click('text=Play Solo'); await pg.wait_for_timeout(2200)
     out = {}
     await pg.evaluate("""()=>{ G.godT=1e9; const p=G.player; p.x=8300; p.y=4224; DEV(); G.cars=G.cars.filter(c=>dist2(c.x,c.y,p.x,p.y)>300*300); G.peds=G.peds.filter(q=>q===p||dist2(q.x,q.y,p.x,p.y)>300*300);
       const q=new Ped(p.x+90,p.y-50,{}); q.still=1; q.prof={job:'Dentist',inc:'$90,000',line:'x',bal:150}; G.peds.push(q); window.__q=q;
@@ -38,7 +41,7 @@ async def run(b, W, H):
     await ctx.close(); return out
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(**CHROMEARG)
         for (W,H) in [(844,390),(390,844)]: print(W,H, json.dumps(await run(b,W,H), ensure_ascii=False))
         await b.close()
 asyncio.run(main())

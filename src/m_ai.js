@@ -1,4 +1,6 @@
 // ================= TRAFFIC, PEDESTRIAN AND POLICE AI (overrides) =================
+// Traffic lights (lightState), car route planning through the road grid, cop cars, the wanted level
+// (wantedUpdate, policeResponse decides how many cops come), pedestrian steering and crossing the road.
 const LCYC = 18;
 function hasLight(i, j) { return i > 0 && j > 0 && i < NR - 1 && j < NR - 1 && !W.rur[idx(i * RSP + 2, j * RSP + 2)]; }
 function lightState(i, j, axis) { const t = (G.t + ((i * 7 + j * 13) % 6) * 3) % LCYC, ph = axis === 0 ? t : (t + 9) % LCYC; return ph < 6.5 ? 'g' : ph < 8 ? 'y' : 'r'; }
@@ -91,16 +93,6 @@ function copCarAI(c, dt) {
   if (!pl.car && dP < 520) desired = Math.min(desired, Math.max(60, (dP - 120) * 1.2));
   driveToward(c, gx, gy, desired, dt);
   if (dP < 140) c.throttle = Math.min(c.throttle, .8);
-}
-function crime0(sev, label) {
-  const p = G.player; if (!p || p.dead) return;
-  let seen = false; const peds = G.scene ? G.scene.peds : G.peds;
-  for (const q of peds) if (q.role === 'cop' && !q.dead && dist2(q.x, q.y, p.x, p.y) < 420 * 420 && losClear(q.x, q.y, p.x, p.y)) { seen = true; break; }
-  if (!G.scene && !seen) for (const c of G.cars) if (c.type === 'cop' && c.driver && !c.dead && dist2(c.x, c.y, p.x, p.y) < 460 * 460 && losClear(c.x, c.y, p.x, p.y)) { seen = true; break; }
-  const before = stars();
-  G.heat = Math.min(5.99, G.heat + sev * (seen ? 1 : .3));
-  if (seen && stars() > 0) markSeen();
-  if (stars() > before) { markSeen(); if (before === 0) G.wantedSince = G.t; G.starFlash = 1.5; Snd.play('starup'); if (before === 0) msg(label ? label + '! Someone called the cops.' : 'Someone called the cops!', '#ff6b6b'); }
 }
 function wantedUpdate0(dt) {
   const st = stars(), p = G.player;

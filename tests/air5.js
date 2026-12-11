@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, A=W.airport; G.tod=14; p.x=(A.X0+A.X1)/2; p.y=(A.Y0+A.Y1)/2; await w(1500); const o={}; o.roads=[]; for(let x=Math.floor(A.X0/T);x<A.X1/T;x++){ if(tileAt(x,Math.floor(A.rwY/T))===TILE.ROAD) o.roads.push(x-Math.floor(A.X0/T)); } G.settings.zoom=.3; await w(1500); return o;})()

@@ -58,7 +58,6 @@ function hudStatus(sc) { const H = HUD, mm = !!G.settings.minimap, R = 54 * sc *
   ctx.restore();
   if (y > y0) hudReserve(left, y0, (side || !mm ? xr : VW - 6) - left, y - y0, 'status');
   H.statL = side ? left : mm ? VW - 10 : left; H.rightB = side ? 0 : Math.max(mm ? mB : 40 * sc, y); }
-function starRow() { return HUD.star; }
 // ---------- top centre: one message column for the job line, messages, multiplayer feed and anything a mode adds ----------
 function hudMsgBegin(sc) { const H = HUD;
   if (H.tall) { H.msgX0 = 8; H.msgX1 = VW - 8; H.msgY = Math.max(H.leftY, H.rightB) + 8 * sc; }

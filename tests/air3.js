@@ -1,0 +1,2 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; const A=W.airport; G.tod=14; p.x=A.office.x; p.y=A.office.y+90; await w(800); G.cash=900000;
+airGet('heli',1); await w(200); const h=pCar(); Input.held.up=true; await w(4500); Input.held.up=false; exitCar(); o.log=[]; for(let i=0;i<10;i++){ await w(1000); o.log.push([+h.alt.toFixed(2),h.abandoned,h.dead,G.cars.includes(h),h.driver?1:0].join('/')); } return o;})()

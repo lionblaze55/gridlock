@@ -1,0 +1,1 @@
+(()=>{ const c={}; for(const k in ITEMS){ const it=ITEMS[k]; c[it.k]=(c[it.k]||0)+1; } return {cats:c, n:Object.keys(ITEMS).length, sample:Object.keys(ITEMS).filter(k=>ITEMS[k].k==='part').slice(0,5)}; })()

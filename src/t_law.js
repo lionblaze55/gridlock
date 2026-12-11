@@ -1,4 +1,6 @@
 // ================= LAW, GTA-STYLE: cops react to what they see; alarms and witnesses phone it in =================
+// The original police rules: cops react to crimes they see (copSees), alarms and witnesses phone crimes in
+// after a delay (reportCrime / reportTick). zz_heat2, zz_witness and zz_simple change how this plays now.
 G.reports = [];
 const ALARM_PLACES = ['store', 'gunshop', 'bank', 'pawn', 'diner', 'bar', 'arcade', 'strip', 'club'];
 function copSees() {
@@ -27,7 +29,7 @@ function crimeT(sev, label) {
   if (label === 'Murder') { G.kills5 = (G.kills5 || []).filter(t => G.t - t < 60); G.kills5.push(G.t); if (G.kills5.length >= 3) st = 2; }
   reportCrime(st, label || 'Crime', alarm ? 'alarm' : 'witness');
 }
-function sceneWitness(p) { const s = G.scene; if (!s) return null; let best = null, bd = 1e12; for (const q of s.peds) { if (q === p || q.dead || q.isPlayer || q.cuffed || q.gang) continue; const d = dist2(q.x, q.y, p.x, p.y); if (d < 900 * 900 && losClear(q.x, q.y, p.x, p.y) && d < bd) { bd = d; best = q; } } return best; }
+/* sceneWitness(): replaced by the version in zz_stealth2.js (only the last declaration of a function is used) */
 function reportCrime(st, label, how, forcedWho) {
   const p = G.player, spot = G.scene ? { x: G.outPos.x, y: G.outPos.y, b: G.scene.b } : { x: p.x, y: p.y };
   let who = null;

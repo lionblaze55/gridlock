@@ -1,5 +1,9 @@
 'use strict';
 // ================= CORE UTILITIES =================
+// Loaded first. Everything here is used everywhere: math helpers, random numbers, localStorage (`store`),
+// money formatting, and the big static tables: WEAPONS (and the WI index by id), CAR_TYPES, TILE kinds, skills (SKM).
+// Units: the world is measured in units, T = 64 units per tile. Angles are radians, 0 = facing +x (east), +y is down.
+// `store` never throws: a save that can't be written shows a message instead of failing silently.
 const T = 64;               // world units per tile
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

@@ -1,4 +1,6 @@
 // ================= MOTORCYCLES II (models + parts) · GARAGE SPACE BY PROPERTY · CHOP SHOP STREET PRICES · RIDERS STEER ROUND SIDEWALK CLUTTER =================
+// More motorbikes and their parts, how many cars each property's garage holds, chop shop prices, and riders
+// steering around things on the pavement.
 // ---------- new bikes ----------
 Object.assign(CAR_TYPES, {
   cruiser: { name: 'Road Baron', custom: 1, two: 1, rider: 1, L: 24, W: 9, max: 700, acc: 560, steer: 2.9, grip: 8.6, hp: 65, mass: .55, off: .2, eb: 21, wl: 7, wt: 3.4, seat: 8, bar: 16.5, cols: ['#111111', '#7b1e1e', '#1a3a5a', '#d4af37', '#eeeeee', '#2e4d2e'] },

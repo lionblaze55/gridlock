@@ -1,16 +1,19 @@
+import os as _os
+REPO = _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))  # the repository root
+CHROMEARG = {'executable_path': _os.environ['CHROME']} if _os.environ.get('CHROME') else {}  # set CHROME=/path/to/chrome to use an installed browser
 import asyncio
 from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(**CHROMEARG)
         ctx = await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=1, has_touch=True, is_mobile=True)
-        await ctx.add_init_script(path='/home/claude/gridlock/tools/mock_room.js')
+        await ctx.add_init_script(path=REPO + '/tools/mock_room.js')
         errs=[]
         A = await ctx.new_page(); B = await ctx.new_page()
         for pg,n in ((A,'A'),(B,'B')):
             pg.on('console', lambda m,n=n: errs.append(n+' '+m.type+': '+m.text) if m.type=='error' else None)
             pg.on('pageerror', lambda e,n=n: errs.append(n+' PAGEERR: '+str(e)))
-            await pg.goto('file:///home/claude/gridlock/gridlock.html')
+            await pg.goto('file://' + REPO + '/gridlock.html')
         await A.wait_for_timeout(1500)
         await A.click('text=Multiplayer'); await A.wait_for_timeout(500)
         await A.click('text=Create a new game'); await A.wait_for_timeout(1000)

@@ -1,4 +1,7 @@
-(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, out={}; G.peds=[]; G.cars=[]; p.x=roadCX(8)+20; p.y=roadCY(5)+600; G.cash=5000; giveWeapon('pistol',60); p.weapon=WI.pistol;
-crime(1,'Grand theft auto'); G.heat=3.2; markSeen(); const cop=new Ped(p.x+300,p.y,{role:'cop'}); G.peds.push(cop); cop.state='chase'; await w(300); out.arrest0=G.arrest;
-toggleSurrender(); for(let i=0;i<60&&!p.dead;i++) await w(100); out.busted=p.dead; out.bi=JSON.stringify(G.bustInfo); out.kind=G.respawnKind; out.respAt=G.respawnAt-G.t;
-for(let i=0;i<60&&p.dead;i++) await w(100); out.alive=!p.dead; out.cash=G.cash; out.ammo=p.ammo[WI.pistol]; out.dlgOpen=G.dlgOpen; out.txt=document.body.innerText.match(/Charges[\s\S]{0,200}/)?.[0]; return out;})()
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; G.tod=13; p.hp=9999; G.heat=0;
+// traffic stop
+const car=G.cars.find(c=>c.ai&&c.ai.mode==='traffic'&&c.driver&&!c.d.siren&&c.type!=='cop'&&dist(c.x,c.y,p.x,p.y)<1200); o.hasCar=!!car; if(!car) return o; flagDriver(car,'Speeding'); car.called=0; LAW.jobs.length=0;
+const log=[]; for(let i=0;i<60;i++){ await w(1000); p.x=car.x+120; p.y=car.y+120; const J=LAW.jobs.find(j=>j.kind==='stop'); log.push(J?J.phase[0]+(J.arrest?'A':''):'-'); if(J&&J.phase==='escort'&&!o.esc){o.esc=1;} if(i>5&&!J) break; } o.stop=log.join(''); o.carDriver=!!car.driver;
+// raid
+const g=new Ped(p.x+200,p.y,{gang:'kings'}); g.state='idle'; G.peds.push(g); LAW.raidT=0.1; const rl=[]; for(let i=0;i<45;i++){ await w(1000); const J=LAW.jobs.find(j=>j.kind==='raid'||j.kind==='transport'); rl.push(J?J.kind[0]+J.phase[0]:'-'); if(i>8&&!J) break; } o.raid=rl.join(''); o.gDead=g.dead; o.gGone=!G.peds.includes(g);
+return o;})()

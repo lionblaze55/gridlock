@@ -1,0 +1,1 @@
+(async()=>Object.keys(CAR_TYPES).map(t=>{const d=CAR_TYPES[t]; return t+'('+[d.box?'box':'',d.pick?'pick':'',d.custom?'cust':'',d.deco?'deco':'',d.low?'low':'',d.boat?'boat':'',d.air?'air':'',d.two||d.rider?'moto':'',d.pedal?'ped':''].filter(Boolean).join(',')+')'+d.L+'x'+d.W}).join(' '))()

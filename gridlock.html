@@ -130,6 +130,10 @@ input[type=text]{width:100%;box-sizing:border-box;padding:11px;font:600 16px Rub
 <script>
 'use strict';
 // ================= CORE UTILITIES =================
+// Loaded first. Everything here is used everywhere: math helpers, random numbers, localStorage (`store`),
+// money formatting, and the big static tables: WEAPONS (and the WI index by id), CAR_TYPES, TILE kinds, skills (SKM).
+// Units: the world is measured in units, T = 64 units per tile. Angles are radians, 0 = facing +x (east), +y is down.
+// `store` never throws: a save that can't be written shows a message instead of failing silently.
 const T = 64;               // world units per tile
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -500,6 +504,10 @@ function drawWeaponIcon(g, id, x, y, s, col) {
 }
 
 // ================= AUDIO ENGINE =================
+// Everything you hear is synthesised with the Web Audio API; there are no sound files.
+// Snd: sound effects (positional, panned and faded by distance from Snd.listener, which follows the camera).
+// Music/Radio: procedurally generated songs per station (STATIONS), built from scales, chord progressions and drum KITS.
+// Audio only starts after the first tap or key press (browsers block it before that): see Snd.init().
 const Snd = {
   ctx: null, master: null, sfx: null, mus: null, amb: null, noise: null, brown: null, vol: store.get('gl_vol', .8), mvol: store.get('gl_mvol', .5), avol: store.get('gl_avol', .7),
   listener: { x: 0, y: 0 }, L: {}, timers: {}, lastVoice: 0,
@@ -930,6 +938,13 @@ const Radio = {
 };
 
 // ================= WORLD / CITY GENERATION =================
+// Generates the city: road grid, blocks, buildings, props, parking spots, payphones, districts. Runs once at boot.
+// W holds the world. Tile arrays are flat, indexed with idx(x, y) = y * N + x:
+//   W.tile  tile kind (TILE.*)       W.timg  which tile picture to draw   W.solid  1 = blocks movement
+//   W.bmap  building index per tile  W.rur   1 = countryside tile          W.pgrid  props per tile (for collision)
+// Roads run every RSP tiles in both directions and are 4 tiles wide. Off the map edges is ocean (OCE, OCS tiles).
+// Generation is seeded, so the same city comes out every time: later files that add land do it after this, so
+// building and property IDs (which saves refer to) never move.
 const N = 484, NOLD = 420, NBX = 26, N0 = 260, NB0 = 16, RSP = 16, NB = 30, CITYX = 4, OX = 4, OY = 4; // the original 12x12 world sits at block offset (OX, OY); new land lies north and west of it
 const W = {
   tile: new Uint8Array(N * N), timg: new Uint16Array(N * N), solid: new Uint8Array(N * N), bmap: new Int16Array(N * N).fill(-1),
@@ -945,7 +960,6 @@ const roadCY = j => (i => (i * RSP + 2) * T)(j);
 function tileAt(tx, ty) { return inMap(tx, ty) ? W.tile[idx(tx, ty)] : (W.xt && W.xt.get((ty + 64) * 8192 + tx + 64)) || TILE.WATER; }
 function solidT(tx, ty) { return inMap(tx, ty) ? W.solid[idx(tx, ty)] : (W.xt && W.xt.has((ty + 64) * 8192 + tx + 64)) ? 0 : 1; }
 function solidW(x, y) { return solidT(Math.floor(x / T), Math.floor(y / T)); }
-function onRoad(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return inMap(tx, ty) && W.tile[idx(tx, ty)] === TILE.ROAD; }
 
 const DISTRICTS = {
   downtown: { name: 'Downtown', H: [4, 9], walls: [0, 1, 2, 5], gang: 'syndicate', gd: .1 },
@@ -1408,6 +1422,11 @@ function makeInterior0(b) {
 }
 
 // ================= ENTITIES =================
+// G is the whole running game state (cars, peds, bullets, fx, camera, wanted level, messages, settings...).
+// W is the world (b_world.js); G is what moves around in it. G.scene is set while you're inside a building.
+// Car and Ped are the two entity classes. Physics: updateCar0 (car handling, grip, damage), collisions
+// (resolveCircle against tiles and props, carCarCollide between cars), and the first versions of the AI.
+// Most functions here ending in 0 are the originals that later files wrap; the name without the 0 is the live one.
 const DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const G = {
   t: 0, cars: [], peds: [], bullets: [], projs: [], fx: [], decals: [], fires: [], drops: [], player: null, scene: null,
@@ -1473,15 +1492,15 @@ class Car {
     if (this.hp <= 0 && !this.fireT) { this.fireT = 3.5 + Math.random() * 1.5; }
   }
 }
-function applyMods(c, m) {
-  if (m !== undefined) c.mods = m; m = c.mods || {}; const d = c.d;
-  const eng = m.eng || 0, tur = m.tur || 0, hnd = m.hnd || 0, brk = m.brk || 0, arm = m.arm || 0;
-  const hpOld = c.st ? c.st.hp : d.hp;
-  c.st = { max: d.max * (1 + .07 * eng + .06 * tur), acc: d.acc * (1 + .13 * eng + .2 * tur), grip: d.grip * (1 + .13 * hnd + .03 * (m.sp ? 1 : 0) + .03 * (m.sk || 0)), steer: d.steer * (1 + .07 * hnd), brk: 1200 * (1 + .3 * brk), hp: d.hp * (1 + .4 * arm) };
-  if (c.hp > 0 && c.st.hp !== hpOld) c.hp = c.hp / hpOld * c.st.hp;
-  if (m.nos && c.nos === 0 && !c.nosInit) { c.nos = 3; c.nosInit = 1; }
-  if (m.p) c.color = m.p;
-}
+/* applyMods(): replaced by the version in n_veh.js (only the last declaration of a function is used) */
+// Car physics, once per frame for every car (player, traffic, police, parked).
+// The model is a simple "bicycle" car: velocity is split into a forward part (fwd, along the car's heading)
+// and a sideways part (lat). Throttle pushes fwd toward d.max with d.acc, easing off near top speed; brakes
+// and friction pull it back to 0. Grip decays lat exponentially every frame (lat *= exp(-grip * dt)), so high
+// grip means the car goes where it points and low grip (rain, handbrake, a ram) means it slides.
+// Steering only turns the car in proportion to speed (sf), so a stopped car can't spin on the spot.
+// c.st holds the car's stats after mods and wear (calcSt / effSt); d is this frame's copy with NOS and rain applied.
+// vehTick (n_veh.js) handles fuel, engine and part wear on top of this.
 function updateCar0(c, dt) {
   const base = c.st, rainG = (G.weather && G.weather.rain > .3 && !c.remote) ? .85 : 1;
   if (c.nosT > 0) { c.nosT -= dt; if (Math.random() < dt * 40) { const bx = c.x - Math.cos(c.a) * (c.L / 2 + 4), by = c.y - Math.sin(c.a) * (c.L / 2 + 4); spawnFx('nos', bx, by, c.a); } }
@@ -1493,6 +1512,7 @@ function updateCar0(c, dt) {
   else if (c.hp < d.hp * .35 && !c.dead) { c.smokeT -= dt; if (c.smokeT <= 0) { c.smokeT = .12; spawnFx('smoke', c.x + Math.cos(c.a) * c.L * .4, c.y + Math.sin(c.a) * c.L * .4); } }
   if (c.dead) { c.throttle = 0; c.steer = 0; c.hand = 1; }
   else if (c.driver && !c.d.pedal && !base.ev && c.throttle > .3 && c.spd < 260 && Math.random() < dt * 9 && dist2(c.x, c.y, G.cam.x, G.cam.y) < 4e5) { const bx = c.x - Math.cos(c.a) * (c.L / 2 + 2) + Math.sin(c.a) * c.W * .25, by = c.y - Math.sin(c.a) * (c.L / 2 + 2) - Math.cos(c.a) * c.W * .25; const f = spawnFx('exh', bx, by); if (f) { f.vx = -Math.cos(c.a) * 30 + rnd(-8, 8); f.vy = -Math.sin(c.a) * 30 + rnd(-8, 8); } }
+  // turn: steering rate scaled by speed (and slightly less at top speed), plus any spin from a collision (c.av)
   // heading
   let fwd0 = c.fwd;
   const sf = clamp(Math.abs(fwd0) / 110, 0, 1) * Math.sign(fwd0) * (1 - .3 * clamp(Math.abs(fwd0) / d.max, 0, 1));
@@ -1507,6 +1527,7 @@ function updateCar0(c, dt) {
   fwd -= fwd * .12 * dt;
   const grip = (c.hand ? 1.4 : d.grip * (c.driver === G.player ? 1 + SKM.drv * .3 : 1)) * (c.shoveT > 0 ? (c.shoveT -= dt, c.shoveG || .2) : 1);
   if (c.hand) { const f = Math.min(Math.abs(fwd), 280 * dt); fwd -= Math.sign(fwd) * f; }
+  // the sideways slide fades by grip: this one line is most of how a car 'handles'
   const latOld = lat; lat *= Math.exp(-grip * dt);
   c.vx = fx * fwd - fy * lat; c.vy = fy * fwd + fx * lat;
   c.x += c.vx * dt; c.y += c.vy * dt;
@@ -1621,7 +1642,7 @@ function alarmNear0(x, y, r, threat) {
   const list = G.scene ? G.scene.peds : G.peds;
   for (const p of list) { if (p.dead || p.isPlayer || p.state === 'fight') continue; if (dist2(p.x, p.y, x, y) < r * r && (p.role === 'civ' || p.role === 'patron' || p.role === 'worker' || p.role === 'resident' || p.role === 'kid' || p.role === 'dancer' || p.role === 'teller' || p.role === 'nurse' || p.role === 'patient')) { p.state = 'flee'; p.threat = threat || { x, y }; p.timer = rnd(5, 9); if (Math.random() < .25) Snd.voice('scream', p.vp, p.x, p.y, .8); if (Math.random() < .2) pedSay(p, pick(['Aaah!', 'Help!', 'Run!', 'Call the cops!', 'Oh no!'])); } }
 }
-function pedSay(p, s) { p.say = s; p.sayT = 2.5; p.sayAge = 0; if (/!/.test(s)) Snd.voice('hey', p.vp, p.x, p.y, .9); else for (let i = 0; i < 3; i++) setTimeout(() => Snd.voice('babble', p.vp, p.x, p.y, .7), i * 90); }
+/* pedSay(): replaced by the version in x_sound.js (only the last declaration of a function is used) */
 const pCar = () => G.player && G.player.car;
 
 // ---------- PED AI ----------
@@ -1764,32 +1785,9 @@ function nextInter(c, d) {
 }
 const okInter = (i, j) => i >= 0 && j >= 0 && i < NR && j < NR && !(i === 1 && j === 1) && !(W.nodeOff && W.nodeOff.has(j * NR + i)); // (1,1) is inside Fort Varro; nodeOff: open country with no crossroads
 function laneOff(lane) { return (lane ? 1.5 : .5) * T; }
-function planRoute(c) {
-  const ai = c.ai; let d = ai.dir; let [i, j] = nextInter(c, d);
-  if (!okInter(i, j)) { ai.dir = d = (d + 2) % 4; [i, j] = nextInter(c, d); if (!okInter(i, j)) { ai.wps = []; return; } }
-  const C = [roadCX(i), roadCY(j)];
-  const opts = [];
-  const can = dd => { const [dx, dy] = DV[dd]; return okInter(i + dx, j + dy); };
-  if (can(d)) opts.push(d, d); if (can((d + 1) % 4)) opts.push((d + 1) % 4); if (can((d + 3) % 4)) opts.push((d + 3) % 4);
-  let nd = opts.length ? pick(opts) : (d + 2) % 4;
-  if (ai.prefer !== undefined && can(ai.prefer)) nd = ai.prefer;
-  const [dx, dy] = DV[d], r1 = [-dy, dx], o1 = laneOff(ai.lane);
-  const [dx2, dy2] = DV[nd], r2 = [-dy2, dx2], lane2 = nd === (d + 1) % 4 ? 1 : nd === (d + 3) % 4 ? 0 : ai.lane, o2 = laneOff(lane2);
-  const E = [C[0] + r1[0] * o1 - dx * 2.5 * T, C[1] + r1[1] * o1 - dy * 2.5 * T];
-  const X = [C[0] + r2[0] * o2 + dx2 * 2.6 * T, C[1] + r2[1] * o2 + dy2 * 2.6 * T];
-  ai.wps = [E];
-  if (nd !== d) { if (nd === (d + 2) % 4) { ai.wps.push([C[0] + dx * T, C[1] + dy * T]); } else ai.wps.push([C[0] + r1[0] * o1 + r2[0] * o2, C[1] + r1[1] * o1 + r2[1] * o2]); }
-  ai.wps.push(X); ai.nd = nd; ai.nlane = lane2;
-}
+/* planRoute(): replaced by the version in m_ai.js (only the last declaration of a function is used) */
 function makeTrafficAI(c, dir, lane) { c.ai = { mode: 'traffic', dir, lane, wps: [], cruise: rnd(200, 300) * (c.type === 'sports' ? 1.25 : c.type === 'truck' ? .8 : 1), stuck: 0, rev: 0, blockT: 0 }; planRoute(c); }
-function obstacleAhead(c, range) {
-  const fx = Math.cos(c.a), fy = Math.sin(c.a); let best = null, bd = range;
-  const check = (o, x, y, w) => { const rx = x - c.x, ry = y - c.y, f = rx * fx + ry * fy, l = Math.abs(-rx * fy + ry * fx); if (f > c.L * .4 && f < bd + c.L * .5 && l < w) { bd = f - c.L * .5; best = o; } };
-  for (const o of G.cars) if (o !== c && !o.dead) check(o, o.x, o.y, (c.W + o.W) * .55);
-  for (const r of Net.remoteCars()) check(r, r.x, r.y, (c.W + r.W) * .55);
-  for (const p of G.peds) if (!p.dead && !p.car) check(p, p.x, p.y, c.W * .5 + 10);
-  return best ? { o: best, d: bd } : null;
-}
+/* obstacleAhead(): replaced by the version in m_ai.js (only the last declaration of a function is used) */
 function driveToward(c, tx, ty, desired, dt) {
   const ta = Math.atan2(ty - c.y, tx - c.x), da = angDiff(c.a, ta), ai = c.ai, f = c.fwd;
   if (ai.rev > 0) { ai.rev -= dt; c.throttle = -1; c.steer = -Math.sign(da || 1); c.brake = 0; return; }
@@ -1799,48 +1797,8 @@ function driveToward(c, tx, ty, desired, dt) {
   if (Math.abs(da) > 2.2 && Math.abs(f) < 60) { c.throttle = -1; c.steer = -Math.sign(da); }
   if (c.throttle > 0 && Math.abs(f) < 12) { ai.stuck += dt; if (ai.stuck > 1.6) { ai.stuck = 0; ai.rev = .9; } } else ai.stuck = Math.max(0, ai.stuck - dt);
 }
-function updateCarAI(c, dt) {
-  const ai = c.ai; if (!ai || c.dead) return;
-  if (c.horn > 0) { c.horn -= dt; if (Math.random() < dt * 2) Snd.play('horn', c.x, c.y, .5); }
-  if (ai.mode === 'parked') { c.throttle = 0; c.brake = 1; c.steer = 0; return; }
-  if (ai.mode === 'flee') { ai.mode = 'traffic'; ai.cruise = 480; }
-  if (ai.mode === 'chase') return copCarAI(c, dt);
-  if (!ai.wps.length) { ai.dir = ai.nd !== undefined ? ai.nd : ai.dir; ai.lane = ai.nlane !== undefined ? ai.nlane : ai.lane; planRoute(c); if (!ai.wps.length) { c.throttle = 0; c.brake = 1; return; } }
-  const wp = ai.wps[0], dd = dist(c.x, c.y, wp[0], wp[1]);
-  const ta = Math.atan2(wp[1] - c.y, wp[0] - c.x);
-  if (dd < 34 || (dd < 140 && Math.cos(ta - c.a) < -.2)) { ai.wps.shift(); if (!ai.wps.length) { ai.dir = ai.nd; ai.lane = ai.nlane; planRoute(c); } return; }
-  let desired = ai.cruise;
-  const ob = obstacleAhead(c, 40 + Math.max(0, c.fwd) * .5);
-  if (ob) { desired = ob.d < 30 ? 0 : Math.min(desired, Math.max(0, ob.d * 1.5 - 30)); ai.blockT += dt; if (ai.blockT > 3 && (ob.o === pCar() || ob.o === G.player) && Math.random() < dt) c.horn = .4; if (ai.blockT > 7 && ob.o instanceof Car && ob.o.ai && ob.o.ai.mode === 'parked') { ai.lane = 1 - ai.lane; ai.blockT = 0; planRoute(c); } }
-  else ai.blockT = 0;
-  if (desired < 5) { c.throttle = 0; c.brake = 1; c.steer = clamp(angDiff(c.a, ta) * 2, -1, 1); return; }
-  driveToward(c, wp[0], wp[1], desired, dt);
-}
-function copCarAI(c, dt) {
-  const ai = c.ai, pl = G.player; if (!pl || pl.dead || stars() === 0) { ai.mode = 'traffic'; c.siren = 0; ai.dir = Math.round(((c.a % TAU) + TAU) % TAU / (Math.PI / 2)) % 4; ai.lane = 0; planRoute(c); return; }
-  c.siren = 1;
-  const tx = pl.car ? pl.car.x : pl.x, ty = pl.car ? pl.car.y : pl.y, d = dist(c.x, c.y, tx, ty);
-  // on foot target nearby: stop and get out
-  if (!pl.car && d < 230 && c.spd < 160 && !G.scene) { c.throttle = 0; c.brake = 1; ai.exitT = (ai.exitT || 0) + dt; if (ai.exitT > .5) { if (G.peds.filter(q => q.role === 'cop' && !q.dead && q.state === 'chase').length < 6) exitCops(c); else { ai.mode = 'parked'; c.driver = null; } } return; }
-  let gx = tx, gy = ty;
-  if (d > 260 && !losClear(c.x, c.y, tx, ty)) {
-    // road graph navigation
-    const ci = clamp(Math.round((c.x / T - 2) / RSP), 0, NR - 1), cj = clamp(Math.round((c.y / T - 2) / RSP), 0, NR - 1);
-    const ti = clamp(Math.round((tx / T - 2) / RSP), 0, NR - 1), tj = clamp(Math.round((ty / T - 2) / RSP), 0, NR - 1);
-    let ni = ci, nj = cj;
-    const atNode = dist(c.x, c.y, roadCX(ci), roadCY(cj)) < 110;
-    if (atNode) { if (Math.abs(ti - ci) >= Math.abs(tj - cj) && ti !== ci) ni += Math.sign(ti - ci); else if (tj !== cj) nj += Math.sign(tj - cj); }
-    // stay on current road: only head to node if aligned on its road
-    const onV = Math.abs(c.x - roadCX(ci)) < 2 * T, onH = Math.abs(c.y - roadCY(cj)) < 2 * T;
-    if (!atNode && !(onV || onH)) { ni = ci; nj = cj; }
-    gx = roadCX(ni); gy = roadCY(nj);
-  }
-  const ob = obstacleAhead(c, 70);
-  let desired = ob && ob.o !== pCar() && ob.o !== pl ? 120 : 700;
-  if (!pl.car && d < 520) desired = Math.min(desired, Math.max(60, (d - 120) * 1.2));
-  driveToward(c, gx, gy, desired, dt);
-  if (d < 140) c.throttle = Math.min(c.throttle, .8);
-}
+/* updateCarAI(): replaced by the version in r_combat.js (only the last declaration of a function is used) */
+/* copCarAI(): replaced by the version in m_ai.js (only the last declaration of a function is used) */
 function exitCops(c) {
   const room = footCap() - footCops(); let n = Math.min(c.type === 'swat' ? 3 : stars() >= 3 ? 2 : 1, room); if (n <= 0) { c.throttle = 0; c.brake = 1; return; }
   c.ai.mode = 'parked'; c.siren = 1;
@@ -1850,6 +1808,10 @@ function exitCops(c) {
 }
 
 // ================= COMBAT / FX =================
+// Combat and effects (shooting is hitscan: fireHitscan; explosions; projectiles; particles in G.fx; decals),
+// player creation, death and respawn, messages (msg, toast), saving (doSave writes G.save to the current slot),
+// getting in and out of cars, weapon switching, and spawnCity: keeps traffic, parked cars and people topped up
+// around the player, spawning just out of sight and removing things far away.
 function spawnFx(t, x, y, a) {
   if (G.fx.length > 600) G.fx.shift();
   const f = { t, x, y, a: a || 0, life: 1, max: 1, vx: 0, vy: 0, s: 1 };
@@ -2022,16 +1984,7 @@ function respawnB() {
   doSave(true);
 }
 function addCash(n, quiet) { G.cash += n; if (!quiet) { Snd.play('cash'); } G.cashFlash = .5; }
-function crime(sev, label) {
-  const p = G.player; if (!p || p.dead) return;
-  let seen = false; const peds = G.scene ? G.scene.peds : G.peds;
-  for (const q of peds) if (q.role === 'cop' && !q.dead && dist2(q.x, q.y, p.x, p.y) < 450 * 450) { seen = true; break; }
-  if (!G.scene) for (const c of G.cars) if (c.type === 'cop' && c.driver && !c.dead && dist2(c.x, c.y, p.x, p.y) < 500 * 500) { seen = true; break; }
-  const before = stars();
-  G.heat = Math.min(5.99, G.heat + sev * (seen ? 1 : .45));
-  if (stars() > 0) G.lastSeen = G.t;
-  if (stars() > before) { G.starFlash = 1.5; Snd.play('starup'); if (before === 0) msg(label ? label + '! The cops are on to you.' : 'The cops are on to you!', '#ff6b6b'); }
-}
+/* crime(): replaced by the version in zo_law.js (only the last declaration of a function is used) */
 function msg(text, col) { G.msgs.push({ text, col: col || '#fff', t: 4.5 }); if (G.msgs.length > 3) G.msgs.shift(); }
 function toast(text) { G.toast = { text, t: 2.5 }; }
 
@@ -2040,6 +1993,11 @@ function spawnPoint() {
   if (sb) return { x: sb.door.x + FACEV[sb.door.f][0] * 22, y: sb.door.y + FACEV[sb.door.f][1] * 22 };
   return { x: roadCX(8), y: roadCY(4) };
 }
+// Saving. G.save is the save game: a plain object written as JSON to localStorage under slotKey(G.slot).
+// Live state that changes all the time (cash, ammo, bag, stash, weapons, outfit) lives on G and the player and is
+// copied into G.save here; everything else (life sim, garages, property, skills, devices...) is kept in G.save
+// directly by the code that owns it. zz_fix197 autosaves every minute and when the app goes to the background.
+// Never put objects with loops or live references into G.save: store.str cuts them, but the data is lost.
 function doSave(quiet) {
   const p = G.player; if (!p) return;
   G.save = Object.assign(G.save, { cash: G.cash, bank: G.bank, ammo: p.ammo.map(a => a === Infinity ? 0 : a), armor: Math.round(p.armor), outfit: p.shirt, skin: p.skin, inv: G.inv, stash: G.stash, wmods: G.wmods, wown: G.wown, rep: G.rep });
@@ -2128,17 +2086,13 @@ function playerFire0(aimA, charge) {
 function bestWeapon() { const p = G.player; for (let i = WEAPONS.length - 1; i > 0; i--) if (p.ammo[i] > 0 && i !== WI.rocket && i !== WI.molotov) return i; return 0; }
 function cycleWeapon() { const p = G.player; for (let k = 1; k <= WEAPONS.length; k++) { const i = (p.weapon + k) % WEAPONS.length; if (i === 0 || p.ammo[i] > 0) { p.weapon = i; p.reloadT = 0; toast(WEAPONS[i].name); Snd.play('cock'); return; } } }
 function giveWeapon(id, ammo) { const p = G.player, i = WI[id]; const had = p.ammo[i] > 0; p.ammo[i] = (p.ammo[i] || 0) + (ammo || WEAPONS[i].ammo0); if (!had) p.clip[i] = Math.min(p.ammo[i], pw(i).mag || 0); if (!had && (p.weapon === 0 || i < WI.molotov)) p.weapon = i; }
-function autoAim0(a, range) {
-  const p = G.player; let best = null, bs = .5; const ox = p.car ? p.car.x : p.x, oy = p.car ? p.car.y : p.y;
-  const peds = G.scene ? G.scene.peds : G.peds;
-  const cand = peds.filter(q => !q.dead && !q.talking).concat(G.settings.pvp ? Net.remoteTargets().filter(r => !r.inCar) : []);
-  for (const q of cand) { const d = dist(ox, oy, q.x, q.y); if (d > range) continue; const da = Math.abs(angDiff(a, Math.atan2(q.y - oy, q.x - ox))); const pri = (q.hostile || q.state === 'fight' || q.state === 'chase' || q.isRemoteTarget) ? .6 : 1; const sc = da * pri + d / range * .2; if (da < .5 && sc < bs && losClear(ox, oy, q.x, q.y)) { bs = sc; best = q; } }
-  return best ? Math.atan2(best.y - oy, best.x - ox) : a;
-}
 
 // ================= SPAWNING =================
 function viewRect(margin) { const z = G.cam.z, hw = VW / 2 / z + margin, hh = VH / 2 / z + margin; return [G.cam.x - hw, G.cam.y - hh, G.cam.x + hw, G.cam.y + hh]; }
 function inView(x, y, m) { const r = viewRect(m || 0); return x > r[0] && x < r[2] && y > r[1] && y < r[3]; }
+// Keeps the city alive around the player: tops up traffic, parked cars and pedestrians to a target count
+// that depends on time of day and district, spawning them out of view (never in front of you), and removes
+// anything far away and out of sight. In multiplayer only the "city authority" runs this (zz_share.js).
 function spawnCity(dt) {
   G.spawnT -= dt; if (G.spawnT > 0) return; G.spawnT = .3;
   const pl = G.player, fx = pCar() ? pCar().x : pl.x, fy = pCar() ? pCar().y : pl.y;
@@ -2204,6 +2158,11 @@ function collect(t, v) {
 }
 
 // ================= DIALOG UI =================
+// The dialog box (say / showDialog), entering and leaving buildings, interacting with things (USE),
+// talking to people, shops, items, payphone missions (genMission / startMission), the camera, and update0:
+// the per-frame game update. update0 is the bottom of a chain: update0 <- updateK <- updateZ <- update,
+// and dozens of later files wrap `update` again. Order inside update0: timers, player control, traffic and
+// people (outside) or the room (inside), projectiles and fx, then all the subsystem ticks, then the camera.
 const dlgEl = document.getElementById('dlg');
 let dlgTyper = null;
 function showDialog(who, text, opts) {
@@ -2655,6 +2614,11 @@ function controlPlayer0(dt) {
     } else if (I.fire) { const rng = pw(p.weapon).range || 300, gun = WEAPONS[p.weapon].melee === undefined; const a = I.aiming ? (G.settings.assist && gun ? aimMagnet(I.aimA, rng) : I.aimA) : (G.settings.assist && gun ? autoAim(p.a, rng) : p.a); p.a = a; playerFire(a); }
   }
 }
+// The per-frame game update (dt in seconds, at most 0.05). This is the base of a chain:
+//   update0 (here) <- updateK (zk_factory.js) <- updateZ (zm_icons.js) <- update (zz_return.js)
+// and after that dozens of files wrap `update` to add their own tick. A wrapper usually looks like:
+//   { const _u = update; update = function (dt) { _u(dt); if (G.mode === 'play') myTick(dt); }; }
+// Run `python3 tools/dev.py who update` to list them all in order.
 function update0(dt) {
   G.t += dt; updateWorldTime(dt);
   Net.update(dt);
@@ -2671,6 +2635,7 @@ function update0(dt) {
   if (p.dead) { if (G.t > G.respawnAt) respawn(); }
   else controlPlayer(dt);
   Input.clearEdges();
+  // outside: keep the street population topped up, then move every car and person and resolve collisions
   if (!G.scene) {
     spawnCity(dt);
     for (const c of G.cars) { if (c.ai) updateCarAI(c, dt); updateCar(c, dt); if (c.dead) c.deadT = (c.deadT || 0) + dt; }
@@ -2742,6 +2707,12 @@ function updateCamera(dt) {
 }
 
 // ================= RENDERING =================
+// Drawing. render() runs once per frame after update(): the city (renderCity) or a room (renderInterior),
+// then overlays, the HUD and the touch controls. Screen space is CSS pixels (VW x VH); the canvas is DPR
+// times bigger. worldXform(z) switches to world units around the camera.
+// City layer order: ground (cached in chunks) -> decals -> shadows -> props -> cars and people -> buildings
+// (drawn as fake 3D: walls lean away from the camera by height) -> fx -> lighting at night -> weather.
+// People and cars are drawn from cached sprites where possible (pedSpr, carSprite) to keep phones fast.
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 let VW = 800, VH = 450, DPR = 1;
 function resize() {
@@ -2758,6 +2729,8 @@ const DOORICON = { pawn: '💍', strip: '💃', gunshop: '🔫', diner: '🍔', 
 function worldXform(z) { const c = G.cam; const sx = G.shk[0], sy = G.shk[1]; ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - c.x * z + sx), DPR * (VH / 2 - c.y * z + sy)); }
 function toScreen(x, y) { const c = G.cam; return [(x - c.x) * c.z + VW / 2, (y - c.y) * c.z + VH / 2]; }
 
+// Draws one frame. Everything after setTransform(DPR, ...) is in CSS pixels; worldXform() switches to world
+// units around the camera. Later files wrap renderHUD / renderControls / drawPed etc. rather than this function.
 function render() {
   G.shk = [(Math.random() - .5) * G.cam.shake, (Math.random() - .5) * G.cam.shake];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -2792,6 +2765,10 @@ function grRender(e, cx, cy, wf, hi) {
   for (let ty = cy * GCH; ty <= cy * GCH + GCH; ty++) for (let tx = cx * GCH; tx <= cx * GCH + GCH; tx++) { if (!grIn(tx, ty)) continue; if (grPaint(g, tx, ty, wf, hi, (tx - cx * GCH) * T * s, (ty - cy * GCH) * T * s, s) === TILE.WATER) water = 1; }
   e.water = water; e.c[water ? wf : 0] = c; GC.bytes += px * px * 4; e.bytes += px * px * 4; return c;
 }
+// Draws the ground for the visible tile range. Chunks are kept per zoom bucket (GB) so zooming doesn't blur
+// them; a missing chunk is drawn from another bucket or tile by tile until it has been made (at most 3 new
+// chunks a frame, so driving into new areas never stutters). One visible chunk per frame is re-checked against
+// the tile map (grSum) in case the ground changed. Memory is capped (28 MB on high quality, 14 MB otherwise).
 function groundDraw(tx0, ty0, tx1, ty1, wf, hi) {
   if (GC.W !== W || GC.hi !== hi) { GC.map.clear(); GC.bytes = 0; GC.W = W; GC.hi = hi; }
   const fr = ++GC.fr, want = DPR * G.cam.z; let bi = 0; while (bi < GB.length - 1 && GB[bi] < want * .98) bi++;
@@ -2948,7 +2925,6 @@ function drawProp(p) {
   }
   ctx.restore();
 }
-const HAIRSTY = 6;
 // ---- people: the upper body (torso, head, hair, hats, gear) is painted once per look into small sprites ----
 // limbs stay live because they animate; everything else is one or two drawImage calls per person
 const PSPR = new Map(); let PSS = 4;
@@ -2962,6 +2938,9 @@ function pedLook(p) {
   const pat = civ ? h % 7 : 0, acc = civ ? (h >> 3) % 9 : 0, beard = civ && (h >> 7) % 5 === 0 && !p.hat ? 1 : 0;
   return { k: base + '|' + (p.jk || '') + '|' + (p.hat | 0) + (p.hatCol || '') + '|' + (p.hood ? 1 : 0) + (p.shades ? 1 : 0) + (p.role === 'cop' ? 'c' : '') + (p.swat ? 's' : '') + '|' + pat + acc + beard, pat, acc, beard, h };
 }
+// Returns the cached {t: torso, h: head} sprites for a person's look, making them the first time.
+// The look key covers everything visible (clothes, skin, hair, hat, gear, role); p._lkSrc lets us skip
+// rebuilding the key when nothing changed. The cache holds 220 looks and drops the oldest.
 function pedSpr(p) {
   if (p._lk && p._lkSrc === p.shirt + p.jk + p.skin + p.hair + p.hs + p.hat + p.hatCol + p.hood + p.shades + p.role + p.swat) { const e = PSPR.get(p._lk); if (e) return e; }
   const L = pedLook(p); p._lk = L.k; p._lkSrc = p.shirt + p.jk + p.skin + p.hair + p.hs + p.hat + p.hatCol + p.hood + p.shades + p.role + p.swat;
@@ -3374,24 +3353,7 @@ function drawMinimap0(sc) {
   ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(G.player.a); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(7 * sc, 0); ctx.lineTo(-5 * sc, -5 * sc); ctx.lineTo(-2 * sc, 0); ctx.lineTo(-5 * sc, 5 * sc); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
 }
-function drawFullMap() {
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillRect(0, 0, VW, VH);
-  const S = Math.min(VW - 20, VH - 60) / N, ox = (VW - N * S) / 2, oy = 40;
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(MINI, ox, oy, N * S, N * S);
-  txt('SAN VARRO', VW / 2, 20, 18, '#f2c230', 'center');
-  const dot = (x, y, c, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ox + x / T * S, oy + y / T * S, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); };
-  for (const b of W.buildings) if (b.door && DOORCOL[b.type]) dot(b.door.x, b.door.y, DOORCOL[b.type], 4);
-  for (const z of W.sprays) dot((z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, z.kind === 'chop' ? '#ff7a30' : '#f2c230', 5);
-  for (const d of W.dealerSpots) dot(d.x, d.y, '#66bb6a', 3);
-  for (const ph of W.phones) dot(ph.x, ph.y, '#5dade2', 3);
-  Net.drawMini((x, y, c, r) => dot(x, y, c, r * 1.5));
-  if (G.mission && G.mission.target) dot(G.mission.target.x, G.mission.target.y, '#f2c230', 7);
-  const p = G.scene ? G.outPos : (pCar() || G.player); dot(p.x, p.y, '#fff', 6);
-  for (const [bi, bj] of [[7, 3], [11, 3], [4, 0], [5, 6], [7, 7], [9, 6], [9, 0], [2, 4], [1, 2], [0, 0], [5, 9], [6, 11], [1, 5], [3, 8], [3, 1], [2, 0], [10, 9]]) { const d = DISTRICTS[districtFor(bi, bj)]; ctx.font = `bold ${Math.max(9, S * 3)}px Bungee, sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.textAlign = 'center'; ctx.fillText(d.name, ox + (bi * RSP + 10) * S, oy + (bj * RSP + 10) * S); }
-  const leg = [['#c0392b', 'Guns'], ['#e67e22', 'Food'], ['#27ae60', 'Store'], ['#ecf0f1', 'Hospital'], ['#2c5aa0', 'Police'], ['#16a085', 'Bank'], ['#f2c230', 'Home / Customs'], ['#ff7a30', 'Chop shop'], ['#66bb6a', 'Dealer'], ['#5dade2', 'Payphone (jobs)'], ['#8e44ad', 'Bar'], ['#ff00cc', 'Club'], ['#ff2bd6', 'Strip club'], ['#d4a017', 'Pawn shop']];
-  ctx.font = '600 11px Rubik, sans-serif'; ctx.textAlign = 'left'; leg.forEach(([c, n], i) => { const x = 8, y = oy + 8 + i * 16; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 5, y, 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(n, x + 13, y + 1); });
-  txt('Tap anywhere to close', VW / 2, VH - 10, 11, '#aaa', 'center');
-}
+/* drawFullMap(): replaced by the version in o_map.js (only the last declaration of a function is used) */
 function renderControls() {
   if (Input.kbd) return;
   const L = Input.layout(); const p = G.player;
@@ -3472,7 +3434,6 @@ function hudStatus(sc) { const H = HUD, mm = !!G.settings.minimap, R = 54 * sc *
   ctx.restore();
   if (y > y0) hudReserve(left, y0, (side || !mm ? xr : VW - 6) - left, y - y0, 'status');
   H.statL = side ? left : mm ? VW - 10 : left; H.rightB = side ? 0 : Math.max(mm ? mB : 40 * sc, y); }
-function starRow() { return HUD.star; }
 // ---------- top centre: one message column for the job line, messages, multiplayer feed and anything a mode adds ----------
 function hudMsgBegin(sc) { const H = HUD;
   if (H.tall) { H.msgX0 = 8; H.msgX1 = VW - 8; H.msgY = Math.max(H.leftY, H.rightB) + 8 * sc; }
@@ -3521,6 +3482,10 @@ function hudEnd(sc) { const H = HUD, pc = pCar(), g = ctx; hudBanners(sc);
     g.globalAlpha = Math.min(1, G.toast.t * 2); lines.forEach((l, i) => txt(l, x + w / 2 + 6, y + 2 + lh * (i + .5), size, '#fff', 'center')); g.globalAlpha = 1; hudReserve(x, y, w + 12, hh, 'toast'); } }
 
 // ================= INPUT =================
+// Touch, mouse and keyboard. Input.layout() decides where the on-screen controls go for the current screen size
+// and settings; the result is kept in Input._L. The left half of the screen is the movement stick.
+// Buttons are circles {id, x, y, r, show}. Edge-triggered presses are cleared each frame by Input.clearEdges().
+// Input.kbd is true once a key has been used, so hints can show keys instead of buttons.
 const Input = {
   mx: 0, my: 0, aimA: 0, aiming: false, fire: false, hand: false, rev: false, gas: false, sprint: false, steer: 0, kbd: false,
   edge: {}, held: {}, stick: { active: false }, aim: { active: false }, ptr: {}, keys: {}, mouse: { x: 0, y: 0, t: -9, down: false },
@@ -3671,6 +3636,9 @@ function pollKeys() {
 }
 
 // ================= TIME, WEATHER, LIGHTING =================
+// Time of day and weather (G.tod is the hour as a float, G.weather.rain 0..1), night lighting (lightPass draws a
+// light map at half resolution and multiplies it over the scene; lights are pushed with pushLight), shadows from
+// the sun, and the original garage / car tuning screen.
 G.tod = 15.5; G.day = 0; G.weather = { rain: 0, target: 0, t: 200 }; G.drugs = { leaf: 0, haze: 0, glint: 0, ember: 0 }; G.lights = []; G.facePolys = [];
 function hash01(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; }
 function darkness() { const t = G.tod; if (t >= 7 && t < 17.5) return 0; if (t >= 17.5 && t < 20.5) return (t - 17.5) / 3; if (t >= 4.5 && t < 7) return 1 - (t - 4.5) / 2.5; return 1; }
@@ -3833,11 +3801,9 @@ function closeGarage() {
   if (GAR.spent > 0 && c.mods) { G.save.ride = { type: c.type, mods: c.mods, legit: c.legit ? 1 : 0 }; c.isRide = 1; doSave(true); msg('Saved as your ride. It\'ll be parked at your apartment next time you play.', '#2ecc71'); }
   G.inGarage = GAR.z; GAR = null;
 }
-function carValue(c) { return { tractor: 500, bike: 900, compact: 300, sedan: 450, taxi: 400, sports: 1500, muscle: 1100, van: 600, pickup: 700, truck: 900, cop: 1300, swat: 2600 }[c.type] || 400; }
+/* carValue(): replaced by the version in n_veh.js (only the last declaration of a function is used) */
 function modsValue(m) { let v = 0; if (!m) return 0; for (const k in MODOPTS) if (m[k]) v += (MODOPTS[k].o[m[k]] || [0, 0])[1]; return v + (m.p ? 150 : 0) + (m.s ? 100 : 0); }
-function statBars(c) {
-  const s = c.st; return [['Top speed', s.max / 1000], ['Acceleration', s.acc / 1250], ['Handling', (s.grip / 14 + s.steer / 4) / 2], ['Braking', s.brk / 2400], ['Armor', s.hp / 500]];
-}
+/* statBars(): replaced by the version in n_veh.js (only the last declaration of a function is used) */
 function drawGaragePreview(c) {
   const cv2 = document.getElementById('gprev'), g = cv2.getContext('2d'), w = cv2.width, h = cv2.height;
   const bg = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .6); bg.addColorStop(0, '#3a3f4b'); bg.addColorStop(1, '#0d0f14'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -3849,7 +3815,7 @@ function drawGaragePreview(c) {
   g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(w / 2 + 6, h / 2 + 8, dw * .45, dh * .38, 0, 0, TAU); g.fill();
   g.imageSmoothingEnabled = true; g.drawImage(spr, x, y, dw, dh);
 }
-function calcSt(d, m) { m = m || {}; const eng = m.eng || 0, tur = m.tur || 0, hnd = m.hnd || 0, brk = m.brk || 0, arm = m.arm || 0; return { max: d.max * (1 + .07 * eng + .06 * tur), acc: d.acc * (1 + .13 * eng + .2 * tur), grip: d.grip * (1 + .13 * hnd + .03 * (m.sp ? 1 : 0) + .03 * (m.sk || 0)), steer: d.steer * (1 + .07 * hnd), brk: 1200 * (1 + .3 * brk), hp: d.hp * (1 + .4 * arm) }; }
+/* calcSt(): replaced by the version in zl_moto.js (only the last declaration of a function is used) */
 function renderGarage() {
   if (!GAR) return; const c = GAR.c, m = c.mods || {}, box = gEl(), pv = GAR.pv;
   box.querySelector('.gcash').textContent = money(G.cash);
@@ -4073,6 +4039,8 @@ function drawPortrait(cv, q) {
 }
 
 // ================= COUNTRYSIDE =================
+// The countryside around the city: extra tile pictures, forests, fields and farm roads, tall props (trees) that
+// are drawn above people, and roadside spots (fruit stands etc.).
 Object.assign(PROPDEF, {
   pine: { r: 9, solid: 1 }, fruit: { r: 9, solid: 1, act: 'Pick fruit' }, silo: { r: 26, solid: 1 }, hay: { r: 13, solid: 1, act: 'Search hay bale' }, scarecrow: { r: 5, solid: 1, knock: 1 },
   cow: { r: 13, solid: 1, act: 'Pet the cow' }, campfire: { r: 9, solid: 0, act: 'Sit by the fire' }, fishspot: { r: 8, solid: 0, act: 'Go fishing' }, rock: { r: 14, solid: 1 },
@@ -4096,23 +4064,7 @@ function buildTiles2() {
     addTile('crh' + c, (g, r) => { asph(g, r); if (c === 0) shoulder(g, r, 0, 0); if (c === 3) shoulder(g, r, 1, 0); if (c === 0) { g.fillStyle = '#d8d8cc'; g.fillRect(0, 21, 32, 1); } if (c === 3) { g.fillStyle = '#d8d8cc'; g.fillRect(0, 10, 32, 1); } g.fillStyle = '#e3b21f'; if (c === 1) { g.fillRect(2, 31, 12, 1); g.fillRect(18, 31, 12, 1); } if (c === 2) { g.fillRect(2, 0, 12, 1); g.fillRect(18, 0, 12, 1); } }, 2030 + c);
   }
 }
-function drawCustomCar(g, type, col, L, Wd, wreck) {
-  const dk = shade(col, .6), lt = shade(col, 1.3);
-  if (type === 'tractor') {
-    g.fillStyle = '#0d0d0d'; g.fillRect(1, -3, 12, 5); g.fillRect(1, Wd - 2, 12, 5); g.fillStyle = '#2a2a2a'; for (let x = 2; x < 13; x += 2.4) { g.fillRect(x, -3, 1, 5); g.fillRect(x, Wd - 2, 1, 5); }
-    g.fillStyle = '#111'; g.fillRect(L - 8, 1.5, 6, 2.5); g.fillRect(L - 8, Wd - 4, 6, 2.5);
-    g.fillStyle = dk; g.fillRect(3, 3, 12, Wd - 6); g.fillStyle = col; g.fillRect(12, 5, L - 14, Wd - 10); g.fillStyle = lt; g.fillRect(13, Wd / 2 - 1.5, L - 16, 3);
-    g.fillStyle = wreck ? '#111' : '#1d3044'; g.fillRect(4, 4, 9, Wd - 8); g.fillStyle = wreck ? '#222' : lt; g.fillRect(5, 5, 7, Wd - 10);
-    g.fillStyle = '#333'; g.beginPath(); g.arc(L - 9, 6.5, 1.3, 0, TAU); g.fill(); if (!wreck) { g.fillStyle = '#fffbd0'; g.fillRect(L - 2.5, 5.5, 1.5, 2); g.fillRect(L - 2.5, Wd - 7.5, 1.5, 2); }
-  } else { // bike
-    const m = Wd / 2;
-    g.fillStyle = '#0b0b0b'; g.fillRect(-1, m - 1.6, 7, 3.2); g.fillRect(L - 6, m - 1.4, 7, 2.8);
-    g.fillStyle = '#777'; g.fillRect(3, m - 3.2, 5, 1.2); g.fillRect(3, m + 2, 5, 1.2);
-    g.fillStyle = dk; g.fillRect(4, m - 2.2, L - 9, 4.4); g.fillStyle = col; g.beginPath(); g.ellipse(L * .56, m, 4.2, 2.6, 0, 0, TAU); g.fill(); g.fillStyle = lt; g.fillRect(L * .48, m - .6, 4, 1.2);
-    g.fillStyle = '#1a1a1a'; g.fillRect(5, m - 2, 6, 4); g.fillStyle = '#999'; g.fillRect(L - 7.5, 0, 1.2, Wd); g.fillStyle = '#222'; g.fillRect(L - 8, -.6, 2.2, 1.6); g.fillRect(L - 8, Wd - 1, 2.2, 1.6);
-    if (!wreck) { g.fillStyle = '#fffbd0'; g.fillRect(L - 1.2, m - 1, 1.4, 2); g.fillStyle = '#d61f1f'; g.fillRect(-.5, m - 1, 1, 2); }
-  }
-}
+/* drawCustomCar(): replaced by the version in zl_moto.js (only the last declaration of a function is used) */
 function genRural(blk, rng, rr) {
   const { bx, by, d } = blk;
   const set = (x, y, t) => { if (x >= bx && x < bx + 12 && y >= by && y < by + 12) W.tile[idx(x, y)] = t; };
@@ -4246,6 +4198,9 @@ function updateRuralSpots(dt) {
 }
 
 // ================= ITEMS & INVENTORY =================
+// Items (ITEMS table), what loot drops, carrying weight, the bag (G.inv), the home stash (G.stash), dropping and
+// picking up items, and the gun basics: GUNS stats, pw(id) = the player's effective stats for a weapon (pwCalc
+// adds attachments, wear and skills), reloading, and drawing the gun in the player's hands.
 const ITEMS = {
   leaf: { n: 'Leaf', v: 30, w: 1, k: 'drug', e: '🌿' }, haze: { n: 'Haze', v: 85, w: 1, k: 'drug', e: '🟣' }, glint: { n: 'Glint', v: 190, w: 1, k: 'drug', e: '🔷' }, ember: { n: 'Ember', v: 380, w: 1, k: 'drug', e: '🔶' },
   snack: { n: 'Snack', v: 3, w: 1, k: 'food', e: '🍫', heal: 10 }, soda: { n: 'Fizzy Cola', v: 5, w: 1, k: 'food', e: '🥤', heal: 15 }, burger: { n: 'Burger', v: 8, w: 1, k: 'food', e: '🍔', heal: 30 }, apple: { n: 'Apple', v: 3, w: 1, k: 'food', e: '🍎', heal: 8 },
@@ -4443,6 +4398,8 @@ function loadInv() { const sv = G.save; G.inv = sv.inv || {}; G.drugs = G.inv; G
 function repAdd(g, n) { const b = G.rep[g] | 0; G.rep[g] = clamp(b + n, -100, 100); if (b > -30 && G.rep[g] <= -30) msg(`The ${GANGS[g].name} now want you dead.`, '#ff6b6b'); if (b < 30 && G.rep[g] >= 30) msg(`The ${GANGS[g].name} consider you a friend.`, '#2ecc71'); }
 
 // ================= DESCRIPTIONS (inspect before buying) =================
+// Item and weapon descriptions, small UI widgets (stat bars, sliders), settings storage, save slots
+// (slotKey / loadSlot / slotMenu: up to several independent saves in localStorage) and joining LAN games.
 const FLAVOR = {
   leaf: 'Mild and common. Low risk, low margin.', haze: 'Popular with the club crowd.', glint: 'Expensive stimulant. Downtown pays best.', ember: 'The top shelf. Big money, big trouble.',
   snack: 'A chocolate bar of uncertain age.', soda: 'Fizzy Cola. Now with 40% more fizz.', burger: 'Still warm. Mostly.', apple: 'Crisp, from the Golden Orchards.', fish: 'Caught fresh. Eat it or sell it.', bigfish: 'A monster. Pawn shops pay well for a trophy.',
@@ -4612,6 +4569,8 @@ function lanSection() {
 }
 
 // ================= TRAFFIC, PEDESTRIAN AND POLICE AI (overrides) =================
+// Traffic lights (lightState), car route planning through the road grid, cop cars, the wanted level
+// (wantedUpdate, policeResponse decides how many cops come), pedestrian steering and crossing the road.
 const LCYC = 18;
 function hasLight(i, j) { return i > 0 && j > 0 && i < NR - 1 && j < NR - 1 && !W.rur[idx(i * RSP + 2, j * RSP + 2)]; }
 function lightState(i, j, axis) { const t = (G.t + ((i * 7 + j * 13) % 6) * 3) % LCYC, ph = axis === 0 ? t : (t + 9) % LCYC; return ph < 6.5 ? 'g' : ph < 8 ? 'y' : 'r'; }
@@ -4705,16 +4664,6 @@ function copCarAI(c, dt) {
   driveToward(c, gx, gy, desired, dt);
   if (dP < 140) c.throttle = Math.min(c.throttle, .8);
 }
-function crime0(sev, label) {
-  const p = G.player; if (!p || p.dead) return;
-  let seen = false; const peds = G.scene ? G.scene.peds : G.peds;
-  for (const q of peds) if (q.role === 'cop' && !q.dead && dist2(q.x, q.y, p.x, p.y) < 420 * 420 && losClear(q.x, q.y, p.x, p.y)) { seen = true; break; }
-  if (!G.scene && !seen) for (const c of G.cars) if (c.type === 'cop' && c.driver && !c.dead && dist2(c.x, c.y, p.x, p.y) < 460 * 460 && losClear(c.x, c.y, p.x, p.y)) { seen = true; break; }
-  const before = stars();
-  G.heat = Math.min(5.99, G.heat + sev * (seen ? 1 : .3));
-  if (seen && stars() > 0) markSeen();
-  if (stars() > before) { markSeen(); if (before === 0) G.wantedSince = G.t; G.starFlash = 1.5; Snd.play('starup'); if (before === 0) msg(label ? label + '! Someone called the cops.' : 'Someone called the cops!', '#ff6b6b'); }
-}
 function wantedUpdate0(dt) {
   const st = stars(), p = G.player;
   if (st > (G.prevStars || 0) && G.t - G.lastSeen > 2) { markSeen(); if (!G.prevStars) G.wantedSince = G.t; }
@@ -4798,6 +4747,8 @@ function drawTrafficLights(vx0, vy0, vx1, vy1, dk) {
 }
 
 // ================= MORE VEHICLES, TUNING, ENGINE SWAPS, PROJECT GARAGE =================
+// More vehicles and everything about tuning: values (carValue), engines (ENGS) and swaps, mods (modOpts),
+// stats (calcSt), motorbike riding, and the first project-garage code.
 Object.assign(CAR_TYPES.van, { box: 1 }); Object.assign(CAR_TYPES.swat, { box: 1, siren: 1, eb: 24 }); Object.assign(CAR_TYPES.cop, { siren: 1 });
 Object.assign(CAR_TYPES.pickup, { pick: 1, off: .75 }); Object.assign(CAR_TYPES.truck, { eb: 22, off: .4 }); Object.assign(CAR_TYPES.sports, { off: .15 }); Object.assign(CAR_TYPES.muscle, { off: .25 });
 Object.assign(CAR_TYPES.tractor, { off: 1, eb: 20 }); Object.assign(CAR_TYPES.bike, { two: 1, rider: 1, off: .45, eb: 25, wl: 6.5, wt: 2.8, seat: 8, bar: 14.5, loud: .3 });
@@ -5100,6 +5051,8 @@ PMODES.project = function (H) {
 };
 
 // ================= MAP (pan / zoom / GPS routes) + RESPAWN SAFETY =================
+// The full-screen city map: pan and zoom, icons, tap to set a GPS route (navRoute follows roads; drawNavPath
+// draws it), and respawn safety (you don't wake up next to a gang that wants you dead).
 const MAPV = { z: 1, cx: N / 2, cy: N / 2, ptrs: {}, sel: null, btns: [], last: 0, key: 0 };
 const mapS = () => Math.min(VW, VH) / N * MAPV.z;
 const mapToScr = (wx, wy) => [VW / 2 + (wx / T - MAPV.cx) * mapS(), VH / 2 + (wy / T - MAPV.cy) * mapS()];
@@ -5108,13 +5061,6 @@ function mapClamp() { MAPV.z = clamp(MAPV.z, 1, 12); MAPV.cx = clamp(MAPV.cx, 0,
 function mapZoom(f, sx, sy) { const [wx, wy] = scrToMap(sx, sy); MAPV.z = clamp(MAPV.z * f, 1, 12); const S = mapS(); MAPV.cx = wx / T - (sx - VW / 2) / S; MAPV.cy = wy / T - (sy - VH / 2) / S; mapClamp(); }
 function mapCentre() { const p = G.scene ? G.outPos : (pCar() || G.player); MAPV.cx = p.x / T; MAPV.cy = p.y / T; }
 function closeMap() { G.fullMap = false; MAPV.ptrs = {}; MAPV.sel = null; }
-function mapPOIs0() {
-  const out = []; for (const b of W.buildings) if (b.door && DOORCOL[b.type]) out.push({ x: b.door.x, y: b.door.y, c: DOORCOL[b.type], r: 4, n: b.name });
-  for (const z of W.sprays) out.push({ x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2, c: z.kind === 'chop' ? '#ff7a30' : '#f2c230', r: 5, n: z.b ? z.b.name : z.kind === 'chop' ? 'Chop shop' : 'Customs garage' });
-  for (const d of W.dealerSpots) out.push({ x: d.x, y: d.y, c: '#66bb6a', r: 3, n: 'Dealer' });
-  if (COOP) out.push({ x: COOP.x, y: COOP.y, c: '#8bc34a', r: 7, n: 'Big Valley Co-op' }); for (const f of FARMS) out.push({ x: f.b.door.x, y: f.b.door.y, c: owned(f.b) ? '#2ecc71' : '#c5e1a5', r: 4.5, n: f.b.name + (owned(f.b) ? '' : ' (for sale)') }); for (const b of W.buildings) if (b.sub === 'market' || b.sub === 'pets') out.push({ x: b.door.x, y: b.door.y, c: b.sub === 'pets' ? '#ff8a65' : '#8bc34a', r: 4.5, n: b.name }); for (const ph of W.phones) out.push({ x: ph.x, y: ph.y, c: '#5dade2', r: 3, n: 'Payphone' });
-  return out;
-}
 function drawFullMap() {
   const now = performance.now(); if (now - MAPV.last > 400) { MAPV.ptrs = {}; MAPV.sel = null; if (!MAPV.init) { MAPV.init = 1; MAPV.z = 2; mapCentre(); mapClamp(); } else if (MAPV.z > 1.05) mapCentre(); } MAPV.last = now;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, VW, VH);
@@ -5213,6 +5159,8 @@ function respawnSafety() {
 }
 
 // ================= WORLD EXTRAS: new districts' shops, piers & boats, Fort Varro, biker clubhouses, real estate =================
+// Extra world content placed after the city is generated: piers and boats, Fort Varro, biker clubhouses,
+// shops in the newer districts, and worldTick for things that happen around the map.
 
 const xtKey = (tx, ty) => (ty + 64) * 8192 + tx + 64;
 function boatSolid(tx, ty) { if (tx < -2 || ty < -2 || tx >= N + OCE || ty >= N + OCS) return 1; return tileAt(tx, ty) !== TILE.WATER ? 1 : 0; }
@@ -5337,6 +5285,9 @@ function spawnPack(g, fx, fy) {
 const gangK = () => (G.settings.gangs === undefined ? 1 : G.settings.gangs * 2) * (1 - .6 * darkness()); // fewer colours on the street after dark
 
 // ================= LIFE SIM: phone, bank, look, home decor, property, businesses, drug labs, day jobs =================
+// The life-sim side: G.save.life (LIFE()) holds the bank, your look, homes, decor and businesses.
+// Your appearance (LOOKDEF, applyLook, the clothes shop and salon), home decorating (DECOR, placeTap), buying
+// property (buyProperty), business income (lifeTick) and the phone buttons.
 const LIFE = () => G.save.life || (G.save.life = { own: {}, jobs: {}, earned: 0, look: null, decor: {} });
 const owned = b => !!(b && LIFE().own[b.id]);
 function payAny(n) { if (G.cash + G.bank < n) { Snd.play('bad'); toast("You can't afford that"); return false; } const c = Math.min(G.cash, n); G.cash -= c; G.bank -= n - c; Snd.play('cash'); return true; }
@@ -5546,6 +5497,8 @@ window.onAndroidBack = function () {
 };
 
 // ================= COMBAT FEEL: panicking & fighting drivers, tyres, aim assist, charged throws =================
+// How fights feel: drivers who panic or fight back, shooting tyres out, aim assist, and charged throws
+// (molotovs, grenades) where holding the button longer throws further.
 const flatsN = c => c.flat ? (c.flat & 1) + (c.flat >> 1 & 1) + (c.flat >> 2 & 1) + (c.flat >> 3 & 1) : 0;
 const hasTyres = c => !c.d.boat && !c.d.tank;
 function wheelLocal(c, bit) { // bit 1 front-left, 2 front-right, 4 rear-left, 8 rear-right (two-wheelers use 1 and 4)
@@ -5633,16 +5586,6 @@ function drawFlats(c) {
 }
 
 // ---- aim assist
-function autoAimT0(a, range, cone) {
-  const p = G.player, ox = p.car ? p.car.x : p.x, oy = p.car ? p.car.y : p.y; let best = null, bs = 1e9;
-  const peds = G.scene ? G.scene.peds : G.peds, cand = peds.filter(q => !q.dead && !q.talking && q !== p).concat(G.settings.pvp ? Net.remoteTargets().filter(r => !r.inCar) : []);
-  const consider = (q, x, y, pri) => { const d = dist(ox, oy, x, y); if (d > range || d < 4) return; const da = Math.abs(angDiff(a, Math.atan2(y - oy, x - ox))); if (da > cone) return; const sc = (da / cone + d / range * .45) * pri; if (sc < bs && losClear(ox, oy, x, y)) { bs = sc; best = q; } };
-  for (const q of cand) consider(q, q.x, q.y, q.isRemoteTarget || q.hostile || q.state === 'fight' || (q.role === 'cop' && q.state === 'chase') ? .3 : q.role === 'cop' ? .8 : 1);
-  if (!G.scene) for (const c of G.cars) { if (c.dead || c === p.car || !c.driver || c.driver === p) continue; const hostile = (c.ai && c.ai.mode === 'chase') || c.siren > 0 && stars() > 0 || (c.driver.gang && G.gangAggro[c.driver.gang] > 0); if (hostile) consider(c, c.x, c.y, .7); }
-  return best;
-}
-function autoAim1(a, range) { const p = G.player, t = autoAimT(a, range, p.car ? .7 : .62); if (!t) return a; G.aimTarget = t; G.aimLockT = G.t; const ox = p.car ? p.car.x : p.x, oy = p.car ? p.car.y : p.y; return Math.atan2(t.y - oy, t.x - ox); }
-function aimMagnet0(a, range) { const p = G.player, t = autoAimT(a, range, .2); if (!t) return a; G.aimTarget = t; G.aimLockT = G.t; return Math.atan2(t.y - p.y, t.x - p.x); }
 const isThrow = i => WEAPONS[i] && WEAPONS[i].proj === 'molotov';
 function throwRange(ch) { if (ch < .15 && G.aimTarget && G.aimLockT > G.t - .6 && !G.aimTarget.dead) { const p = G.player; return clamp(dist(p.x, p.y, G.aimTarget.x, G.aimTarget.y), 90, 620); } return lerp(90, 620, ch); }
 function combatTick(dt) {
@@ -6074,6 +6017,8 @@ Object.assign(IT, { planter: { s: 1, act: 'Tend planter' } }); IT.stove.act = 'U
 function plantersFull() { const s = G.scene; if (!s) return true; const farmHouse = s.b.realty && s.b.realty.kind === 'farm'; return decorOf(s.b).items.filter(r => r.t === 'planter').length >= (farmHouse ? 12 : 4); }
 
 // ================= LAW, GTA-STYLE: cops react to what they see; alarms and witnesses phone it in =================
+// The original police rules: cops react to crimes they see (copSees), alarms and witnesses phone crimes in
+// after a delay (reportCrime / reportTick). zz_heat2, zz_witness and zz_simple change how this plays now.
 G.reports = [];
 const ALARM_PLACES = ['store', 'gunshop', 'bank', 'pawn', 'diner', 'bar', 'arcade', 'strip', 'club'];
 function copSees() {
@@ -6102,7 +6047,7 @@ function crimeT(sev, label) {
   if (label === 'Murder') { G.kills5 = (G.kills5 || []).filter(t => G.t - t < 60); G.kills5.push(G.t); if (G.kills5.length >= 3) st = 2; }
   reportCrime(st, label || 'Crime', alarm ? 'alarm' : 'witness');
 }
-function sceneWitness(p) { const s = G.scene; if (!s) return null; let best = null, bd = 1e12; for (const q of s.peds) { if (q === p || q.dead || q.isPlayer || q.cuffed || q.gang) continue; const d = dist2(q.x, q.y, p.x, p.y); if (d < 900 * 900 && losClear(q.x, q.y, p.x, p.y) && d < bd) { bd = d; best = q; } } return best; }
+/* sceneWitness(): replaced by the version in zz_stealth2.js (only the last declaration of a function is used) */
 function reportCrime(st, label, how, forcedWho) {
   const p = G.player, spot = G.scene ? { x: G.outPos.x, y: G.outPos.y, b: G.scene.b } : { x: p.x, y: p.y };
   let who = null;
@@ -6160,12 +6105,7 @@ function huntingShot(aimA) { const p = G.player; if (!p || G.scene) return false
 
 // ---------- cars are witnesses too ----------
 function scareCars(x, y, r, th) { if (G.scene) return; for (const c of G.cars) if (c.ai && c.ai.mode === 'traffic' && c.driver && c.driver !== G.player && dist2(c.x, c.y, x, y) < r * r && losClear(c.x, c.y, x, y)) reactCar(c, 'fear', th || G.player); }
-function pickWitness(p) {
-  const C = [], peds = G.scene ? G.scene.peds : G.peds;
-  for (const q of peds) { if (q.dead || q.gang || q.dealer || q.role === 'cop' || q.isPlayer || q.hostile || q.state === 'fight') continue; const d2 = dist2(q.x, q.y, p.x, p.y); if (d2 < 380 * 380 && losClear(q.x, q.y, p.x, p.y)) C.push([q, d2, .6]); }
-  if (!G.scene) for (const c of G.cars) { const dr = c.driver; if (!dr || dr === p || c.dead || dr.gang || dr.role === 'cop' || c.remote) continue; const d2 = dist2(c.x, c.y, p.x, p.y); if (d2 < 460 * 460 && losClear(c.x, c.y, p.x, p.y)) C.push([c, d2, .35]); }
-  C.sort((a, b) => a[1] - b[1]); for (const [o, , pr] of C) if (Math.random() < pr) return o; return null;
-}
+/* pickWitness(): replaced by the version in zz_stealth2.js (only the last declaration of a function is used) */
 
 // ---------- minimap zoom ----------
 const MZ = () => [1, .6, .36][G.settings.miniZoom | 0];
@@ -6405,6 +6345,8 @@ function cityTick(dt) { socialTick(dt); leashTick(dt); musicTick(dt); trainTick(
 function drawWorld2() { drawRail(); drawNotes(); for (const a of G.animals) if (a.leash && !a.dead && !G.scene) { ctx.strokeStyle = 'rgba(40,40,40,.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.leash.x, a.leash.y); ctx.stroke(); } }
 
 // ================= HEISTS (contacts, setups, finales) and the REDLINE CAR MEET (races, jobs, street cred) =================
+// Heists: contacts offer a job, you do setup missions, then the finale (heistGen, startHeistStep, heistFinish).
+// Also the Redline car meet: races, driving jobs and street cred.
 Object.assign(CAR_TYPES, { armored: { name: 'Securicar', box: 1, L: 44, W: 21, max: 380, acc: 220, steer: 1.9, grip: 8, hp: 900, mass: 3, eb: 22, cols: ['#4a5560'] } });
 Object.assign(TRUNKCAP, { armored: 120 }); CARVAL.armored = 2500;
 const HEISTS = [
@@ -6680,6 +6622,7 @@ Snd.speak = function (text, pitch, x, y, v) {
 function pedSay(p, s) { p.say = s; p.sayT = 2.5; p.sayAge = 0; Snd.speak(s, p.vp, p.x, p.y, .9); }
 
 // ================= INTERIORS II: right-sized furniture and lived-in rooms =================
+// Furniture sizes, clutter on tables, searchable containers (SEARCHLOOT) and using things inside rooms.
 const FURN_K = .74;
 const SHRINK = new Set(['bed', 'drawer', 'sofa', 'tv', 'fridge', 'stove', 'table', 'chair', 'toilet', 'books', 'plant', 'wardrobe', 'stash', 'stool', 'booth', 'jukebox', 'arcade', 'piano', 'pool', 'gurney', 'cabinet', 'desk', 'computer', 'cooler', 'safe', 'crate', 'forklift', 'vend', 'atm', 'case', 'pshelf', 'target', 'wbench', 'register', 'change', 'lockers', 'vip', 'shelf', 'rug',
   'kingbed', 'bunk', 'lamp', 'aquarium', 'fireplace', 'hottub', 'gym', 'pingpong', 'records', 'guitar', 'trophy', 'safebox', 'beanbag', 'dining', 'cattree', 'telescope', 'xmastree']);
@@ -6697,7 +6640,7 @@ for (const k in CLUT) IT[k] = { s: CLUT[k][0], act: CLUT[k][1] || undefined };
 function shrinkItems(s) { for (const it of s.items) { if (!SHRINK.has(it.t) || it.small) continue; it.small = 1; const nw = Math.max(.32, it.w * FURN_K), nh = Math.max(.24, it.h * FURN_K);
   const top = it.y < .95, bot = it.y + it.h > s.h - 1.05, left = it.x < .95, right = it.x + it.w > s.w - 1.05;
   it.x = left ? it.x + it.w - nw : right ? it.x : it.x + (it.w - nw) / 2; it.y = top ? it.y + it.h - nh : bot ? it.y : it.y + (it.h - nh) / 2; it.w = nw; it.h = nh; } }
-function makeInterior(b) { const s = makeInterior0(b); shrinkItems(s); furnish(s, b); return s; }
+/* makeInterior(): replaced by the version in zh_inside.js (only the last declaration of a function is used) */
 // the decor catalogue and already-placed decor move to the new sizes (saved decor is migrated once)
 for (const d of DECOR) if (SHRINK.has(d[0])) { d[2] = Math.round(d[2] * FURN_K * 100) / 100; d[3] = Math.round(d[3] * FURN_K * 100) / 100; }
 function applyDecor(s) { const D = LIFE().decor[s.b.id]; if (D && !D.k2) { D.k2 = 1; for (const it of D.items) if (SHRINK.has(it.t)) { const nw = it.w * FURN_K, nh = it.h * FURN_K; it.x += (it.w - nw) / 2; it.y += (it.h - nh) / 2; it.w = nw; it.h = nh; } } applyDecor0(s); for (const it of s.items) if (it.deco) it.small = 1; }
@@ -6823,6 +6766,7 @@ function clutterUse(it) {
 function useItemZ(it) { if (clutterUse(it)) return; return useItemH(it); }
 
 // ================= PARK LIFE: dog walkers, cyclists and skateboarders (busiest in the parks) =================
+// Ambient people with something to do: dog walkers, cyclists and skateboarders, mostly in parks.
 const BIKECOL = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#212121', '#ff7043', '#00acc1'], DECKCOL = ['#ff5722', '#3949ab', '#212121', '#00897b', '#f06292', '#ffb300'];
 const parkBase = d => { const b = DISTRICTS[d] && (DISTRICTS[d].as || d); return b === 'park'; };
 function parkBlocksNear(x, y, r) { return W.blocks.filter(b => parkBase(b.d) && dist2((b.bx + 6) * T, (b.by + 6) * T, x, y) < r * r); }
@@ -6882,6 +6826,8 @@ function drawPedP(p) {
 }
 
 // ================= BIG SKY COUNTRY: the map grows east and south across Varro Sound =================
+// Adds land east and south across Varro Sound, with bridges. New districts reuse existing district kinds, so every
+// system already knows how to treat them.
 // new districts (all aliases of existing kinds, so every system knows how to treat them)
 for (const [k, as, name] of [['prairie', 'farmland', 'Big Sky Prairie'], ['estate', 'farmland', 'Golden Fields'], ['ranch3', 'ranch', 'Longhorn Range'], ['woods3', 'woods', 'Elk Ridge Forest'], ['lake3', 'lake', 'Silver Lake'],
   ['orchard3', 'orchard', 'Sunset Orchards'], ['quarry3', 'quarry', 'Red Rock Quarry'], ['town3', 'town', 'Copper Springs'], ['town4', 'town', 'Eastport'], ['town5', 'town', 'Bluebell'], ['coast3', 'coast', 'Golden Sands'], ['sound', 'coast', 'Varro Sound']]) DISTRICTS[k] = Object.assign({}, DISTRICTS[as], { name, as });
@@ -6981,6 +6927,8 @@ function bigCountry() {
 }
 
 // ================= SUPPRESSORS: a silenced shot only gives you away to someone looking right at you =================
+// Suppressed weapons and who notices a shot (seesPlayer), cops investigating noises, and people stepping out of
+// the way of cars (pushOutOfCars, passCheck).
 const CIVR = new Set(['civ', 'patron', 'worker', 'resident', 'kid', 'dancer', 'teller', 'nurse', 'doctor', 'patient', 'prisoner', 'clerk', 'vendor', 'rancher', 'perf', 'dj', 'boss']);
 // eye contact: close enough, facing you, nothing in the way (or practically touching)
 function seesPlayer(q, range) { const p = G.player, d2 = dist2(q.x, q.y, p.x, p.y), R = range || 380; if (d2 > R * R) return false; if (d2 < 56 * 56) return true; if (Math.abs(angDiff(q.a, Math.atan2(p.y - q.y, p.x - q.x))) > 1.15) return false; return losClear(q.x, q.y, p.x, p.y); }
@@ -7090,6 +7038,8 @@ function passTick(c, dt) { const ai = c.ai, P = ai.go; P.t -= dt; if (P.t <= 0 |
   driveToward(c, P.pts[0][0], P.pts[0][1], des, dt); return true; }
 
 // ================= LUCKY VARRO CASINO: slots, blackjack, roulette, dice, prize wheel, race book, player-vs-player dice duels =================
+// The casino building and its games. Results that other players in a room should agree on are seeded from the
+// room and the time (czSeed), so everyone sees the same roulette number and race winner.
 DOORCOL.casino = '#ffd54f'; DOORICON.casino = '🎰'; FLOORS.casino = ['#5a1024', '#4c0d1e'];
 Object.assign(IT, { slot: { s: 1, act: 'Play the slots' }, bjtable: { s: 1, act: 'Play blackjack' }, roulette: { s: 1, act: 'Play roulette' }, craps: { s: 1, act: 'Play dice (over / under 7)' }, wheel: { s: 1, act: 'Spin the prize wheel  $120' }, racebook: { s: 1, act: 'Bet on the races' }, duel: { s: 1, act: 'Dice duel (against players)' }, czcage: { s: 1, act: 'Cashier' } });
 const CZ = () => LIFE().casino || (LIFE().casino = { won: 0, lost: 0, plays: 0, big: 0 });
@@ -7223,6 +7173,7 @@ function casinoNet(e, ev, same) { const n = v => typeof v === 'number' && isFini
 function duelSettle(name, amt, mine, theirs) { const win = mine > theirs; if (win) { addCash(amt, 1); CZ().won += amt; Snd.play('cash'); } else { G.cash = Math.max(0, G.cash - amt); CZ().lost += amt; Snd.play('bad'); } CZ().plays++; const t = `Dice duel vs ${name}: you rolled ${mine}, they rolled ${theirs} — you ${win ? 'win' : 'lose'} ${money(amt)}`; czFeed(t, win ? '#69f0ae' : '#ff8a80'); msg(t, win ? '#69f0ae' : '#ff8a80'); }
 
 // ================= TARGETING: one sticky lock shared by the reticle and the gun =================
+// Auto-aim: one target lock (LK) used by both the on-screen reticle and the gun, so what you see is what you hit.
 const LK = { t: null, at: 0 };
 const aimOrigin = () => { const p = G.player; return p.car ? [p.car.x, p.car.y] : [p.x, p.y]; };
 function tgtAlive(t) { if (!t || t.dead) return false; if (t instanceof Car) return G.cars.includes(t) && !t.dead; if (t.isRemoteTarget) return Net.remoteTargets().includes(t); if (t.isAnimal) return G.animals.includes(t); return (G.scene ? G.scene.peds : G.peds).includes(t); }
@@ -7266,7 +7217,6 @@ function lockAngle(t, a) { if (!t) return a; const [ox, oy] = aimOrigin(); G.aim
 function aimAt(a, range, mode) { const gap = G.t - (LK.lastCall || -9); LK.lastCall = G.t; if (gap < .25) LK.fireT = G.t; else LK.fireT = G.t - gap;  let t = pickTarget(a, range, mode); if (!LK.hard) { const lf = lineOfFire(t, a, range); if (lf !== t) { LK.t = lf; LK.hard = 1; LK.shot = G.t; LK.seen = G.t; G.aimTarget = lf; G.aimLockT = G.t; return a; } } if (t) { if (LK.t !== t) LK.seen = G.t; LK.t = t; LK.hard = 1; LK.shot = G.t; } return lockAngle(t, a); } // shoot where you're pointing
 function autoAim(a, range) { return aimAt(a, range, G.player.car ? 'car' : 'face'); }
 function aimMagnet(a, range) { return aimAt(a, range, 'drag'); }
-function autoAimT(a, range, cone) { return pickTarget(a, range, cone <= .25 ? 'drag' : G.player.car ? 'car' : 'face'); }
 
 // ================= MAKE IT, USE IT: grow Leaf, cook the rest at a home lab, and get high (all fictional street drugs) =================
 // ---------- growing ----------
@@ -7282,7 +7232,6 @@ const LABREC = [
   { id: 'ember', ing: { glint: 1, supplies: 2 }, out: 2, diff: 1.9, note: 'The hard stuff. Tight window, real fire risk.' },
 ];
 const CK = { s: null };
-function labHas(k, n) { const L = srcList(); return have(k, L) >= n; }
 PMODES.lab = function (H) {
   const S = CK.s; H.title.textContent = '⚗ Home lab';
   if (S) { const c = H.col('Cooking ' + ITEMS[S.r.id].n + ' — keep it in the green');
@@ -7308,9 +7257,7 @@ setInterval(() => { const S = CK.s; if (!S) return; if (Panel.mode !== 'lab') { 
   S.v += (Math.random() - .5) * .022 * S.r.diff + (S.x > .5 ? .002 : -.002); S.v *= .97; S.x += S.v * dt * 10; if (S.x < 0) { S.x = 0; S.v = 0; } if (S.x > 1) { S.x = 1; S.v = 0; }
   S.n++; if (Math.abs(S.x - S.zc) < w / 2) S.good++; if (Math.random() < .05) Snd.play('fire', undefined, undefined, .25); cookPaint();
   if (S.t >= S.dur) { CK.s = null; cookDone(S, S.good / S.n); } }, 60);
-function cookDone(S, q) { const r = S.r, it = ITEMS[r.id], p = G.player;
-  if (q < .28 && Math.random() < .3 + (.28 - q) * 2 * r.diff * .5) { CK.last = `${it.n} — botched (${Math.round(q * 100)}% clean). It went up in flames.`; Panel.close(); Snd.play('boom'); G.cam.shake = 8; for (let i = 0; i < 14; i++) spawnFx('fire', p.x + rnd(-30, 30), p.y - 40 + rnd(-20, 20)); for (let i = 0; i < 10; i++) spawnFx('smoke', p.x + rnd(-40, 40), p.y - 40); hurtPlayer(14 + r.diff * 6, null, 'fire'); msg('The batch caught fire! Everything in the pot is gone.', '#ff6b6b'); return; }
-  const n = Math.max(1, Math.round(r.out * (.5 + q * 1.1))); giveTo(r.id, n); CK.last = `${it.n} ×${n} (${Math.round(q * 100)}% clean)`; Snd.play('mission'); toast(`Cooked ${it.n} ×${n} — ${q > .8 ? 'flawless batch' : q > .55 ? 'solid batch' : 'rough batch'}`); Panel.render(); }
+/* cookDone(): replaced by the version in zz_cook.js (only the last declaration of a function is used) */
 // ---------- using ----------
 const DFX = {
   leaf: { dur: 45, load: 1, n: 'Mellow', col: [76, 175, 80], txt: ['Ahh. Everything\'s fine.', 'Whoa… colors.', 'You could really go for a hot dog.'] },
@@ -7351,6 +7298,7 @@ function drawLab(g, x, y, w, h) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x +
 function useItemD(it) { if (it.t === 'chemlab') { if (stars() > 0) return toast('Not with the cops on you'); return Panel.open('lab'); } return useItemC(it); }
 
 // ================= WATER: cars that go in sink, people swim, and you can swim out to boats =================
+// Water: cars that drive in sink, people swim (slowly), and you can swim to a boat and get in.
 const isSwimT = (tx, ty) => { if (tx < -2 || ty < -2 || tx >= N + OCE || ty >= N + OCS) return false; return tileAt(tx, ty) === TILE.WATER; };
 const inWater = (x, y) => !G.scene && isSwimT(Math.floor(x / T), Math.floor(y / T));
 const swimmerSolid = (tx, ty) => sceneSolid(tx, ty) && !isSwimT(tx, ty);
@@ -7398,6 +7346,8 @@ function drawCar(c, alpha) { if (c.gone && c.sinkT > 0) return; if (!(c.sinkT > 
   for (let i = 0; i < 3; i++) { const bt = (G.t * 1.6 + i * .33) % 1; ctx.strokeStyle = `rgba(255,255,255,${.6 * (1 - bt)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x + Math.sin(i * 2.1 + c.uid) * c.L * .3, c.y + Math.cos(i * 1.7) * c.W * .3, 2 + bt * 6, 0, TAU); ctx.stroke(); } }
 
 // ================= INTERIORS III: rooms that look built, tables with stuff on them, people doing things — and bouncers =================
+// How rooms are built and drawn (walls, floors, surfaces with things on them), what people inside are doing,
+// and trouble indoors: bouncers and staff throw out whoever starts a fight.
 const WALLTH = {
   home: { cap: '#4e342e', face: '#d7ccc8', pat: 'stripe', pc: 'rgba(121,85,72,.18)' }, safehouse: { cap: '#3e2723', face: '#a1887f', pat: 'stripe', pc: 'rgba(0,0,0,.12)' },
   bar: { cap: '#2b1a12', face: '#8d4a3a', pat: 'brick' }, diner: { cap: '#37474f', face: '#eceff1', pat: 'tile', pc: '#e53935' }, office: { cap: '#37474f', face: '#cfd8dc', pat: 'panel' },
@@ -7490,7 +7440,6 @@ function insideLifeTick(dt) { const s = G.scene; if (!s || !s.peds) return; cons
   if (Math.random() < dt * 3) { const it = pick(s.items.filter(it => it.t === 'stove' || it.t === 'kcounter' || it.t === 'counter' && ty === 'diner')); if (it) spawnFx('smoke', (it.x + it.w * Math.random()) * T, (it.y + it.h * .4) * T); }
 }
 // ---------- start a fight inside and you get thrown out ----------
-const KEEPS = new Set(['home', 'safehouse', 'police', 'casino']);
 function troubleStart(s) { if (!s || s.trouble || canDecorate()) return; if (s.b.type === 'police' || s.b.type === 'mil') return; s.trouble = { t: G.t };
   const door = s.door; let ej = 0;
   for (const q of s.peds) { if (q.dead) continue; const tough = q.role === 'bouncer' || q.role === 'guard' || (q.role === 'clerk' && q.shop !== 'casino') || q.role === 'worker' && (s.b.type === 'warehouse' || s.b.type === 'bar') || q.role === 'boss' || (q.role === 'patron' && s.b.type === 'bar' && Math.random() < .35);
@@ -7536,6 +7485,8 @@ function drawFloorTiles(s) { const fc = FLOORS[s.floor] || FLOORS.wood;
     else { ctx.fillStyle = fc[(x + y) % 2]; ctx.fillRect(x * T, y * T, T + .5, T + .5); if (s.floor === 'tile' || s.floor === 'marble') { ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(x * T, y * T, T, 1.5); ctx.fillRect(x * T, y * T, 1.5, T); } } } }
 
 // ================= NEW RIDES (luxury, super, pickups) · PHONE MARKETPLACE · SELLING TO SHOPS · PARTING OUT =================
+// The phone marketplace for cars (listings, offers, values), selling to shops and parting cars out.
+// zq_mkt2, zz_meet, zz_inspect and zz_online build on this.
 Object.assign(CAR_TYPES, {
   luxsedan: { name: 'Regent', L: 40, W: 18, max: 650, acc: 520, steer: 2.4, grip: 9, hp: 170, mass: 1.35, eb: 30, cols: ['#111111', '#c0c6cc', '#1b2a49', '#f4f4f4', '#5b1a26', '#2e3b33'], deco(g, L, Wd) { g.fillStyle = '#e6e9ec'; g.fillRect(L * .18, .35, L * .66, .45); g.fillRect(L * .18, Wd - .8, L * .66, .45); g.fillRect(L - 1.5, Wd * .32, 1.1, Wd * .36); g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = Wd * .35; y < Wd * .66; y += 1) g.fillRect(L - 1.4, y, .9, .35); g.fillStyle = '#f2f2f2'; g.beginPath(); g.arc(L * .955, Wd / 2, .7, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(L * .76, Wd / 2 - .3, L * .2, .6); } },
   luxsuv: { name: 'Sovereign', L: 39, W: 20, max: 610, acc: 470, steer: 2.5, grip: 8.6, hp: 210, mass: 1.6, off: .55, eb: 29, cols: ['#111111', '#f4f4f4', '#3b4a5a', '#7a6a55', '#22313f'], deco(g, L, Wd) { g.fillStyle = '#1a1a1a'; g.fillRect(L * .26, 2.5, L * .3, .6); g.fillRect(L * .26, Wd - 3.1, L * .3, .6); g.fillStyle = 'rgba(10,18,28,.85)'; g.fillRect(L * .33, Wd / 2 - 2.4, L * .18, 4.8); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(L * .34, Wd / 2 - 2, L * .06, 1); g.fillStyle = '#d9dde1'; g.fillRect(L - 1.4, Wd * .3, 1, Wd * .4); } },
@@ -7611,14 +7562,6 @@ function shopSellOpt(c, mkOpt, section) {
 // ---------- marketplace: listing generator ----------
 const MK_POOL = ['compact', 'compact', 'sedan', 'sedan', 'suv', 'pickup', 'pickup4', 'workpick', 'minitruck', 'jeep', 'van', 'muscle', 'muscle', 'sports', 'sports', 'luxsedan', 'luxsuv', 'coupe', 'roadster', 'super', 'limo', 'scooter', 'dirtbike', 'sportbike', 'bike', 'quad', 'hyper'];
 const MK_DESC = { good: ['Garage kept, all service records.', 'One owner, never smoked in.', 'Selling because I got a company car.', 'Runs and drives great, small door ding.', 'New tyres last month.', 'Moving out of state, priced to sell.'], meh: ['Needs a little TLC.', 'Check engine light on, probably nothing.', 'Some rust underneath, mechanically ok.', 'AC doesn\'t work, everything else fine.'], scam: ['MINT!!! no lowballers. cash only. first come first serve', 'perfect condition must sell TODAY', 'runs like new, no test drives, serious buyers only', 'flawless, im out of town so ill have it dropped off', 'like new 100%, dont ask is it available'] };
-function genListingOld(M) {
-  const type = pick(MK_POOL), d = CAR_TYPES[type], scam = Math.random() < .15, claim = scam ? .82 + Math.random() * .18 : .5 + Math.random() * .5, real = scam ? .1 + Math.random() * .3 : clamp(claim + (Math.random() - .6) * .1, .3, 1);
-  const mods = {}, add = (k, v) => { if (MODOPTS[k] && MODOPTS[k].o[v]) mods[k] = v; };
-  if (!d.two && Math.random() < .4) add('rim', rint(1, 4)); if (Math.random() < .3) add('tint', rint(1, 2)); if (Math.random() < .25) add('eng', rint(1, 2)); if (Math.random() < .12) add('tur', 1); if (!d.custom && Math.random() < .15) add('sp', rint(1, 2));
-  const vc = mktValue(type, mods, claim, 1), r = Math.random(), mult = scam ? .55 + Math.random() * .25 : r < .25 ? .62 + Math.random() * .18 : r < .75 ? .88 + Math.random() * .2 : 1.1 + Math.random() * .25;
-  const ask = r50(vc * mult), desperate = !scam && Math.random() < .2;
-  return { id: 'm' + (M.seq++), type, color: pick(d.cols), mods, claim, real, scam: scam ? 1 : 0, ask, floor: r50(ask * (scam ? .55 : desperate ? .68 + Math.random() * .08 : .8 + Math.random() * .15)), temper: Math.random(), seller: randName(), desc: scam ? pick(MK_DESC.scam) : desperate ? 'Need gone this week. ' + pick(MK_DESC.good) : claim < .7 ? pick(MK_DESC.meh) : pick(MK_DESC.good), t: M.clock, exp: M.clock + 150 + Math.random() * 360, legit: scam && Math.random() < .5 ? 0 : 1, asked: 0, hot: Math.random() < .5 };
-}
 // ---------- tick: buyers, sellers, feed ----------
 // seconds until the next buyer writes: quicker when the price is low — but never a flood, however far under value the ask is
 const waitFor = r => { const w = 55 * Math.exp(5.2 * (r - 1)); return isFinite(w) ? Math.max(25, w) : 60; };
@@ -7652,25 +7595,6 @@ function sellTo0(m) {
   if (!isLegitRec(r) && Math.random() < .15) { crime(.6, 'Selling a car without a title'); msg('The buyer ran the VIN. Someone tipped off the cops.', '#ff6b6b'); } doSave(true);
 }
 // buyer-side: you message a seller
-function offerSellerOld(l, price) {
-  const M = VMK(), m = { id: 'x' + (M.seq++), side: 'buy', ctype: l.type, lid: l.id, who: l.seller, t: M.clock, kind: 'wait', text: 'You: Would you take ' + money(price) + ' for the ' + CAR_TYPES[l.type].name + '?', exp: 0 };
-  M.msgs.unshift(m); l.lastOffer = price;
-  m.pend = { at: M.clock + 2 + Math.random() * 5, f: x => {
-    const ratio = price / l.ask, nm = l.seller.split(' ')[0];
-    if (price >= l.floor) { x.kind = 'deal'; x.price = price; x.exp = M.clock + 240; l.deal = price; x.text = pick(['Deal. ' + money(price) + ', come get it.', 'Ok ' + money(price) + ' works. Send it and it\'s yours.', 'Fine, ' + money(price) + '. Today only.']); return mkNote(nm + ' accepted your offer!'); }
-    if (price >= l.floor * .86) { const c = r50(Math.max(l.floor, (l.floor + l.ask) / 2 - (l.ask - l.floor) * .25)); x.kind = 'deal'; x.price = c; x.exp = M.clock + 240; x.text = 'I can\'t go that low. ' + money(c) + ' and it\'s yours.'; l.deal = c; return mkNote(nm + ' countered at ' + money(c)); }
-    const mad = clamp((.82 - ratio) * 1.5 + l.temper * .3 + (l.lowballs | 0) * .22, .05, .92); l.lowballs = (l.lowballs | 0) + 1;
-    if (Math.random() < mad) { x.kind = 'mad'; x.done = 1; M.blocked.push(l.id); x.text = pick(['Are you serious?? ' + money(price) + '? Blocked.', 'LOL no. Don\'t message me again.', 'Lowballers like you are why I hate selling stuff. Blocked.', 'Insulting. Bye. 🚫', 'Read the ad. NO LOWBALLERS. Blocked.']); return mkNote(nm + ' blocked you'); }
-    x.kind = 'info'; x.done = 1; x.text = pick(['No.', 'Not even close.', 'Asking is ' + money(l.ask) + ' for a reason.', 'Lol. No.', 'I\'ve had better offers.']); mkNote(nm + ' replied');
-  } };
-}
-function askSellerOld(l) {
-  const M = VMK(), m = { id: 'x' + (M.seq++), side: 'buy', ctype: l.type, lid: l.id, who: l.seller, t: M.clock, kind: 'wait', text: 'You: Any problems with it? Can you send more pictures?' }; M.msgs.unshift(m); l.asked = 1;
-  m.pend = { at: M.clock + 2 + Math.random() * 4, f: x => { x.kind = 'info'; x.done = 1; const nm = l.seller.split(' ')[0];
-    if (l.scam) x.text = Math.random() < .65 ? pick(['no problems. pictures are in the ad', 'its perfect bro, serious buyers only', 'cash only. no more pics, its in storage', 'why does everyone ask that. its MINT', 'i will have my cousin drop it off, pay first']) : pick(['Runs perfect, no issues at all.', 'Like new, never had a problem.']);
-    else x.text = l.real >= .85 ? pick(['Nothing at all, sending pics now 📸 — clean inside and out.', 'Just a tiny scratch on the bumper, here\'s a photo.', 'No issues. Happy to show you the service book.']) : l.real >= .6 ? pick(['Some scratches and the brakes squeak a bit. Price reflects it.', 'Paint is faded on the hood, mechanically sound.', 'Small dent on the side, here are pics.']) : pick(['Honestly it needs work — engine knocks when cold.', 'It\'s rough, I\'ll be upfront. Good project car.', 'Rust and a slipping clutch. Priced for that.']);
-    if (l.legit === 0 && !l.scam) x.text += ' No title though.'; mkNote(nm + ' replied'); } };
-}
 function buyListing0(l, price) {
   const M = VMK(); if (!payAny(price)) return false; M.feed = M.feed.filter(x => x !== l); for (const x of M.msgs) if (x.lid === l.id && !x.done) { x.done = 1; if (x.kind === 'deal') x.text += '  ✓ bought'; }
   const d = CAR_TYPES[l.type], got = giveCar({ type: l.type, color: l.color, mods: l.mods, cond: l.real, legit: l.legit, missing: l.missing, noEng: l.noEng }, 'Your ' + d.name + ' from ' + l.seller.split(' ')[0] + ' was dropped off nearby.');
@@ -7729,18 +7653,12 @@ function marketTabQ(H) {
   }
 }
 // ---------- phone: my garage (store / call up cars from anywhere) ----------
-function garageCol(H) {
-  const L = myCars(), c = H.col('My garage ' + L.length + '/' + garCap()), slots = garSlots(), near = homeNear() || G.scene, k = myNearCar();
-  if (k && !k.d.boat) H.row(c, '🅿', (k.driver ? 'This ' : 'Your ') + k.d.name, near ? 'You are close to home — storing is free' : 'Tow it home · $150', [H.btn('Store', () => storeCarAny(k), 'y', garUsed() >= garCap() || (!near && !canPay(150)))]);
-  H.row(c, '🏠', 'Space: ' + slots.map(s => s[0] + ' ' + s[1]).join(' · '), 'Bigger properties come with bigger garages', []);
-  { const gs = homeGarages(), o = herePos(), g = gs.slice().sort((a, b) => dist2(a.x, a.y, o.x, o.y) - dist2(b.x, b.y, o.x, o.y))[0]; if (g) H.row(c, '🅿', 'Nearest garage pad', 'Drive onto the blue GARAGE pad outside your home to store or take out cars', [H.btn('GPS', () => { setNav({ x: g.x, y: g.y, name: 'Your garage' }); Panel.close(); }, 'y')]); }
-  if (!L.length) H.empty(c, 'Nothing stored. Stand next to (or sit in) a car you own and tap Store.');
-  L.forEach((r, i) => { const d = CAR_TYPES[r.type]; if (!d) return; const listed = G.save.mkt && G.save.mkt.list.some(l => l.gid === r.id); thumbRow(H, c, r.type, recColor(r), r.mods, d.name + (listed ? ' · for sale' : ''), condWord(r.cond === undefined ? 1 : r.cond) + (isLegitRec(r) ? ' · clean title' : ' · no title'), [H.btn(near ? 'Bring out' : 'Deliver $100', () => { if (G.scene) return toast('Go outside first'); if (!near && !payAny(100)) return; deliverCar(i); }, 'y', !G.scene && !near && !canPay(100))]); });
-}
+/* garageCol(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
 
 const mktUnread = () => { const M = G.save && G.save.mkt; return M ? M.msgs.reduce((n, m) => n + (m.unread ? 1 : 0), 0) : 0; };
 
 // ================= VARRO ASSEMBLY PLANT: town factory with an indoor forklift operator job =================
+// The factory in town and its forklift job (clock in, move pallets to bays, get paid per pallet).
 DOORCOL.factory = '#ffb300'; DOORICON.factory = '🏭'; FLOORS.factory = ['#707274', '#686a6c']; WALLTH.factory = { cap: '#37474f', face: '#8a9aa6', pat: 'corrug' };
 Object.assign(IT, { prack: { s: 1 }, conveyor: { s: 1 }, fmachine: { s: 1 }, fbay: {}, fdock: {}, pallet: {}, fkpark: {}, timeclock: { s: 1 }, fsign: {} });
 const FK_BAYS = [['A', '#ffca28'], ['B', '#29b6f6'], ['C', '#66bb6a'], ['D', '#ef5350']];
@@ -7852,6 +7770,8 @@ function drawFactoryHUD() { const J = G.fjob; if (!J || !G.scene) return; const 
 function updateK(dt) { update0(dt); if (G.mode === 'play') { marketTick(dt); factoryTick(dt); } }
 
 // ================= MOTORCYCLES II (models + parts) · GARAGE SPACE BY PROPERTY · CHOP SHOP STREET PRICES · RIDERS STEER ROUND SIDEWALK CLUTTER =================
+// More motorbikes and their parts, how many cars each property's garage holds, chop shop prices, and riders
+// steering around things on the pavement.
 // ---------- new bikes ----------
 Object.assign(CAR_TYPES, {
   cruiser: { name: 'Road Baron', custom: 1, two: 1, rider: 1, L: 24, W: 9, max: 700, acc: 560, steer: 2.9, grip: 8.6, hp: 65, mass: .55, off: .2, eb: 21, wl: 7, wt: 3.4, seat: 8, bar: 16.5, cols: ['#111111', '#7b1e1e', '#1a3a5a', '#d4af37', '#eeeeee', '#2e4d2e'] },
@@ -8010,9 +7930,10 @@ function updatePedMove(p, dt) { if (p.ride && !p.dead && !p.isPlayer && !G.scene
 function riderPushBig(p) { if (p.ghostT > 0) return; for (const o of propsNear(p.x, p.y, 48)) { if (!o.solid || o.dead || o.r <= 12) continue; const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), m = o.r + p.r; if (d < m && d > .01) { p.x = o.x + dx / d * m; p.y = o.y + dy / d * m; } } }
 
 // ================= MAP ICONS · STREET GIGS · CHASERS FOLLOW YOU INDOORS =================
+// Map and minimap icons (cached badge sprites; drawPoiIcons keeps them from overlapping), street gigs from
+// people you pass, and cops or gangsters who follow you into buildings.
 // ---------- icon badges (cached) ----------
 const ICS = new Map();
-const lum = c => { const h = c.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, x => x + x) : h, 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) / 255; };
 function iconSpr(ic, col, px) {
   px = Math.max(7, Math.round(px)); const k = ic + px; let c = ICS.get(k); if (c) return c;
   const S = 3, w = (px + 4) * S, m = w / 2, o = Math.max(1.6, px * .13) * S; c = mkCanvas(w, w); const g = c.getContext('2d');
@@ -8181,6 +8102,7 @@ function findInteractM() { const o = findInteractK(); if (G.scene || pCar() || G
 function doInteractM(o) { if (o && o.k === 'hgar') return enterGarage(o.g); return doInteractK(o); }
 
 // ================= LAW II: surrender & arrest (cops warn before they shoot), charges and fines · titles ==================
+// Surrendering and getting arrested, charges and fines (FINES), when cops may shoot, and forged car titles.
 // ---------- rap sheet ----------
 function crime(sev, label) { const h0 = G.heat, r0 = (G.reports || []).length; crimeT(sev, label); if (G.heat > h0 + .001 || (G.reports || []).length > r0) { const R = G.rap || (G.rap = []); const k = label || 'Disorderly conduct', e = R.find(x => x.k === k); if (e) { e.n++; e.sev = Math.max(e.sev, sev); } else R.push({ k, n: 1, sev }); } }
 const FINES = [[/killing a cop/i, 6000], [/murder/i, 2000], [/assault/i, 700], [/armed robbery/i, 1500], [/stealing a police|jacking a cop/i, 1800], [/grand theft/i, 800], [/drug/i, 1200], [/title fraud/i, 1000], [/chop/i, 900], [/gunfire|shots/i, 500], [/robbery|safecracking|burglary/i, 900], [/theft/i, 300], [/vandal/i, 200], [/trespass/i, 150], [/wire fraud/i, 600]];
@@ -8240,24 +8162,14 @@ function forgeTitle(c) { const M = VMK(), F = M.forges = (M.forges || []).filter
   return { fee, risk, go: () => { if (!payCash(fee)) return; F.push(M.clock); if (Math.random() < risk) { crime(1.6, 'Title fraud'); G.heat = Math.max(G.heat, 1.05 + .7 * F.length); G.starFlash = 2; markSeen(); msg('Somebody tipped off the cops about the forgery!', '#ff6b6b'); } else { c.legit = 1; c.forged = 1; msg('Forged papers — the ' + c.d.name + ' now has a "clean" title.', '#2ecc71'); } } }; }
 
 // ================= HOME WORKSHOP: fit or pull parts yourself in your garage — only parts you own =================
+// The home workshop: fit and remove car parts you own, in your own garage.
 const PARTS = () => G.save.parts || (G.save.parts = {});
 const pkey = (k, v) => k + ':' + v, partN = (k, v, c) => { const o = (c ? modOpts(k, c) : MODOPTS[k].o)[v]; return MODOPTS[k].n + ' — ' + (o ? o[0] : '?'); };
 function partAdd(k, v, n) { if (!v) return; const P = PARTS(), id = pkey(k, v); P[id] = (P[id] | 0) + (n || 1); }
 function partUse(k, v) { const P = PARTS(), id = pkey(k, v); if (!(P[id] > 0)) return false; if (!--P[id]) delete P[id]; return true; }
 const PART_EXCL = new Set(['swp', 'p', 's']);
 function carKeys(c) { const out = []; for (const [t] of garTabs(c)) { if (t === 'style') out.push('liv', 'rim'); if (t === 'body') out.push('sp', 'hd', 'sk'); if (t === 'lights') out.push('hl', 'neon', 'tint'); if (t === 'perf') out.push(...perfKeys(c)); if (t === 'moto') out.push(...MOTOK); } return out.filter(k => MODOPTS[k] && !PART_EXCL.has(k)); }
-function fitPart(c, k, v) { if (!partUse(k, v)) return; const old = (c.mods || {})[k] | 0; if (old) partAdd(k, old); c.mods = Object.assign({}, c.mods || {}); c.mods[k] = v; if (k === 'nos') { c.nos = v === 2 ? 5 : 3; } applyMods(c); Snd.play('ratchet'); if (c.isRide) G.save.ride = { type: c.type, mods: c.mods, legit: c.legit ? 1 : 0 }; doSave(true); }
-function pullPart(c, k) { const old = (c.mods || {})[k] | 0; if (!old) return; c.mods = Object.assign({}, c.mods); c.mods[k] = 0; partAdd(k, old); applyMods(c); Snd.play('ratchet'); if (c.isRide) G.save.ride = { type: c.type, mods: c.mods, legit: c.legit ? 1 : 0 }; doSave(true); }
-function workshopTab(H, g) {
-  const c = padCar(g); if (!c) { H.empty(H.col('Workshop'), 'Park a car you own on the GARAGE pad (or right next to it) to work on it here.'); return; }
-  const keys = carKeys(c), m = c.mods || {}, P = PARTS();
-  const c1 = H.col('On the ' + c.d.name); const r0 = H.row(c1, '', c.d.name, 'Pull a part and it goes to your parts shelf', []); r0.querySelector('.pe').appendChild(carThumb(c.type, c.color, m));
-  for (const k of keys) { const v = m[k] | 0, o = modOpts(k, c); H.row(c1, v ? '🔩' : '·', MODOPTS[k].n, v ? o[v][0] : 'Stock', v ? [H.btn('Pull off', () => pullPart(c, k))] : []); }
-  const c2 = H.col('Parts shelf'); const ids = Object.keys(P).filter(id => P[id] > 0);
-  if (!ids.length) H.empty(c2, 'No spare parts. Buy them online (Phone › Shop), choose "Buy for my garage" at a mod shop, or pull them off a car.');
-  ids.sort().forEach(id => { const [k, vs] = id.split(':'), v = +vs; if (!MODOPTS[k]) return; const fits = keys.includes(k) && v < modOpts(k, c).length, cur = (m[k] | 0) === v; H.row(c2, '📦', partN(k, v, fits ? c : null) + (P[id] > 1 ? ' ×' + P[id] : ''), !fits ? 'Doesn\'t fit a ' + c.d.name : cur ? 'Already fitted' : (m[k] | 0) ? 'Swaps out ' + modOpts(k, c)[m[k]][0] : 'Bolt it on', [H.btn('Fit', () => fitPart(c, k, v), 'y', !fits || cur)]); });
-  c2.appendChild(barsEl(statBars(c)));
-}
+/* workshopTab(): replaced by the version in zp_parts.js (only the last declaration of a function is used) */
 // home garage panel gets tabs: Park | Workshop
 const hgPark = PMODES.hgarage;
 PMODES.hgarage = function (H) { const tab = this.tab || (this.tab = 'park'); H.tabBtn('park', 'Store / take out'); H.tabBtn('work', '🔧 Workshop'); if (tab === 'work') { H.title.textContent = '🔧 Workshop'; return workshopTab(H, this.opt.g); } return hgPark.call(this, H); };
@@ -8294,6 +8206,8 @@ function workshopTab(H, g) {
 PMODES.hgarage = function (H) { const tab = this.tab || (this.tab = 'park'); H.tabBtn('park', 'Store / take out'); H.tabBtn('work', '🔧 Workshop'); if (tab === 'work') { H.title.textContent = '🔧 Workshop'; return workshopTab.call(this, H, this.opt.g); } return hgPark.call(this, H); };
 
 // ================= MARKETPLACE II: real steals, greedy sellers, scams of several kinds, personalities, and ridicule for repeat lowballs =================
+// Makes the car marketplace feel like a real one: sellers with personalities, real bargains, greedy asks,
+// several kinds of scam, and buyers who get annoyed if you keep lowballing.
 const PERS = {
   chill: { acc: ['Deal 🤙 come grab it.', 'Sure, {p} works. It\'s yours.', 'Sounds fair, man. {p}.'], ctr: ['Can\'t do that, but {c} and we\'re good.', 'Meet me at {c}?'], no: ['Nah, I\'m good.', 'Gonna pass, man.', 'Too low, sorry dude.'], closer: ['Getting warmer 🙂 still no though.', 'Closer. Not there yet.'], mad: ['Bro. No. Blocked ✌️'], rep: ['Dude you literally just offered that 😂', 'Same number again? Lol.'], rep2: ['Ok I\'m blocking you, this is getting weird.'] },
   grumpy: { acc: ['Fine. {p}. Don\'t be late.', 'Whatever. {p}. Cash.'], ctr: ['{c}. Take it or leave it.', 'I said {c}. Final.'], no: ['No.', 'Did you even read the ad?', 'Not happening.'], closer: ['Still no. Stop wasting my time.'], mad: ['Lowballers like you are why I hate selling stuff. Blocked.', 'Insulting. Bye. 🚫'], rep: ['You already offered that. The answer was no. It\'s still no.', 'Do you have a memory problem?'], rep2: ['I\'m done with you. Go waste someone else\'s time, clown. 🚫', 'Imagine thinking a third try at the same garbage offer would work. Blocked.'] },
@@ -8363,6 +8277,7 @@ function sellToQ(m) { const sb = m.scamBuyer, amt = m.offer; sellTo0(m); if (m.k
 function counterBuyer(m, price) { m.counters = (m.counters | 0) + 1; if (m.counters >= 3) { m.kind = 'gone'; m.done = 1; m.text = pick(['Stop haggling. I\'m out.', 'This is exhausting. Bought a different one.', 'Bro you countered me three times. Bye.', 'Forget it, my mom found me one cheaper.']); return mkNote(m.who.split(' ')[0] + ' walked away'); } return counterBuyer0(m, price); }
 
 // ================= SHOPS WITH CHARACTER: every store type gets its own floor plan, shelves stocked with its own wares · BIKES & BOARDS you can buy or take =================
+// Every kind of shop gets its own floor plan, shelves and goods. Also bicycles and skateboards.
 Object.assign(ITEMS, { beer: { n: 'Beer', v: 6, w: 1, k: 'food', e: '🍺', heal: 5, drunk: 8 }, whiskey: { n: 'Whiskey', v: 40, w: 1, k: 'food', e: '🥃', heal: 5, drunk: 22 }, pills: { n: 'Painkillers', v: 35, w: 1, k: 'med', e: '💊', heal: 40 } });
 // skateboard you can ride
 CAR_TYPES.skate = { name: 'Skateboard', custom: 1, two: 1, rider: 1, pedal: 1, nohelm: 1, L: 12, W: 5, max: 320, acc: 300, steer: 4.2, grip: 9, hp: 20, mass: .08, off: .25, wl: 2.4, wt: 1.4, seat: 6, bar: 7.5, cols: ['#ff5722', '#3949ab', '#212121', '#00897b', '#f06292', '#ffb300'] };
@@ -8514,6 +8429,7 @@ function doInteract(o) {
 }
 
 // ================= BIGGER MINIMAP + QUICK GPS ("go to nearest…", your homes, garages and cars) =================
+// The minimap's size and buttons, and the quick GPS list (nearest shop, hospital, your homes and garages).
 const MSZ = () => { const k = [1, 1.3, 1.6][G.settings.miniSize | 0]; if (VH > VW * 1.15 || Input.kbd) return k; const sc = Math.min(1.15, Math.max(.75, Math.min(VW, VH) / 420)), s = (G.settings.ctrlScale || 1) * clamp(Math.min(VW, VH) / 400, .8, 1.25); return Math.max(1, Math.min(k, (VH - 225 * s - 62 * sc) / (108 * sc))); };
 function drawMiniButtons(sc) { const R = 54 * sc * MSZ(), cx = VW - R - 12, cy = 46 * sc + R + 6, bw = 34 * sc, bh = 24 * sc, bx = cx - R - 4 * sc - (R > 60 * sc ? 18 * sc : 0), by0 = cy - R + 64 * sc;
   const btn = (y, label, key) => { Input[key] = [bx - 8, y - 4, bw + 16, bh + 8]; ctx.fillStyle = 'rgba(10,14,22,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, y, bw, bh, 7) : ctx.rect(bx, y, bw, bh); ctx.fill(); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.5; ctx.stroke(); txt(label, bx + bw / 2, y + bh * .7, 11 * sc, '#f2c230', 'center'); };
@@ -8549,6 +8465,7 @@ PMODES.goto = function (H) {
 function openGoto() { if (G.mode !== 'play' || !G.player || G.player.dead) return; Panel.open('goto'); }
 
 // ================= HOME GUN WORKSHOP: strip and fit attachments yourself, only with parts you own =================
+// Gun attachments you own can be fitted and removed at the bench at home.
 const GPARTS = () => G.save.gparts || (G.save.gparts = {});
 const GSLOTS = Object.keys(WSLOTS).filter(s => s !== 'skin');
 const gpFits = (id, s, v) => v > 0 && WSLOTS[s] && WSLOTS[s].o[v] && (WSLOTS[s].o[v][2] || []).includes(id);
@@ -8583,6 +8500,8 @@ function enterBuildingQ(b) { enterBuildingQ0(b); const s = G.scene; if (s && s.b
 function drawItem(it, s) { if (it.t !== 'gbench') return drawItemS(it, s); const g = ctx, x = it.x * T, y = it.y * T, w = it.w * T, h = it.h * T; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 3, y + 4, w, h); g.fillStyle = '#5d4037'; g.fillRect(x, y, w, h); g.fillStyle = '#8d6e63'; g.fillRect(x + 2, y + 2, w - 4, 5); g.fillStyle = '#263238'; g.fillRect(x + w * .18, y + h * .4, w * .5, 6); g.fillRect(x + w * .18, y + h * .4 + 6, 6, 8); g.fillStyle = '#b0bec5'; g.fillRect(x + w * .75, y + h * .35, 8, 8); g.fillStyle = '#ffb300'; for (let i = 0; i < 3; i++) g.fillRect(x + w * .3 + i * 5, y + h * .78, 3, 4); }
 
 // ================= ONE GARAGE SCREEN: store / take out, pull & fit ANY component (engine, gearbox, wheels, panels…, mods), half-built cars, $200 scrap =================
+// One garage screen for everything: store and take out cars, remove or fit any component, half-built cars,
+// and scrapping for $200.
 const MECH = ['gearbox', 'wheelset', 'exhaustp', 'panels', 'wiring', 'seats'], MECHW = { gearbox: 2, wheelset: 1, exhaustp: .5, panels: 1, wiring: 1, seats: .5 }, ENGW = 4, DRIVE_NEEDS = ['gearbox', 'wheelset'];
 const missOf = o => o.missing || (o.missing = {});
 const reqOf = type => { const r = Object.assign({}, buildReq(type)); return r; };
@@ -8638,6 +8557,7 @@ function padPartOut(c) { if (garUsed() >= garCap()) return toast('Garage is full
 function padScrap(c) { if (c.driver === G.player) exitCar(true); const i = G.cars.indexOf(c); if (i >= 0) G.cars.splice(i, 1); if (c.isRide) delete G.save.ride; addCash(200); Snd.play('grinder'); toast('Scrapped — $200 from the yard'); doSave(true); }
 
 // ================= THE LAW APPLIES TO EVERYONE: NPCs who assault you (or others) get chased, cuffed or shot by cops =================
+// The police deal with NPCs too: anyone who attacks you or someone else can be chased, cuffed or shot.
 const isCopP = q => q && (q.role === 'cop' || q.role === 'swat');
 const npcAttacker = by => by instanceof Ped && !by.isPlayer && !by.isRemote && !isCopP(by) && !by.dead ? by : null;
 function npcOffense(a, victim, n, kind) {
@@ -8681,6 +8601,8 @@ function updatePedAI(p, dt) { updatePedAI0(p, dt); const s = Math.hypot(p.mvx, p
   else if (p.npcT && p.state === 'fight' && s < 175 && s > 20) { p.mvx *= 175 / s; p.mvy *= 175 / s; } }
 
 // ================= BREAKING INTO PARKED CARS: locks, smashed windows, alarms, and a fiddly hotwire =================
+// Getting into parked cars. Since 2.06 ordinary cars just start; expensive ones (carTier >= 2) are locked and
+// need the window smashed (which can set off the alarm) and a hotwire timing game.
 const carTier = c => { const v = CARVAL[c.type] || 400; return v >= 30000 ? 3 : v >= 9000 ? 2 : v >= 3500 ? 1 : 0; }; // 0 beater … 3 high-end
 const needsBreakIn = c => c && !c.dead && !c.driver && !c.owned && !c.deadIgn && !c.remote && !c.d.pedal && !c.wired && !(c.ai && c.ai.mode === 'traffic');
 function tryEnterCar(c) {
@@ -8736,6 +8658,7 @@ function theftCrime(sev, label, loud) {
 { const _pw = pickWitness; pickWitness = function (p) { if (G._wit && !G._wit.dead) return G._wit; return _pw(p); }; }
 
 // ================= MODDED CARS ON THE STREET: lots of rides have rims, wings, neon, tunes — and the odd full build =================
+// Gives cars on the street random mods (rims, wings, neon, tunes) so traffic looks varied.
 const NOMOD = new Set(['cop', 'swat', 'taxi', 'bus', 'ambulance', 'firetruck', 'truck', 'dump', 'boxtruck', 'tractor', 'tank', 'armored']);
 function streetMods(c, district) {
   const t = c.type, d = c.d; if (NOMOD.has(t) || d.boat || d.pedal || c.mods && Object.keys(c.mods).length) return;
@@ -8752,6 +8675,7 @@ function streetMods(c, district) {
 }
 
 // ================= RARE PARTS (eye-wateringly expensive at mod shops) + a parts marketplace to buy & sell them =================
+// Rare parts and the parts marketplace.
 RIMS.push({ n: 'Forged magnesium', c: '#5f6b75' }); MODOPTS.rim.o.push(['Forged magnesium', 11000]);
 MODOPTS.eng.o.push(['Built race motor', 24000]); MODOPTS.tur.o.push(['Twin-turbo kit', 19000]); MODOPTS.ecu.o.push(['Motorsport ECU', 8500]); MODOPTS.hnd.o.push(['Motorsport coilovers', 9000]); MODOPTS.brk.o.push(['Carbon-ceramic brakes', 8000]); MODOPTS.arm.o.push(['Military-grade armor', 14000]);
 MODOPTS.ecu.o.push(['Custom piggyback ECU', 13000], ['Standalone race ECU', 21000]); MODOPTS.eng.o.push(['Stroker motor — hand-tuned', 36000]); MODOPTS.tur.o.push(['Ball-bearing big turbo', 27000]); MODOPTS.tyr.o.push(['R-compound semi-slicks', 9500]);
@@ -8806,6 +8730,10 @@ function partsMarket(H, P, top) {
 function marketTab(H) { if (this.msub !== 'parts') { marketTabQ.call(this, H); const bar = H.body.querySelector('.pcol .pbs'); if (bar) bar.appendChild(H.btn('🔩 Parts', () => { this.msub = 'parts'; this.sel = null; })); return; }
   H.title.textContent = 'Marketplace — parts'; const top = H.col('Car parts'), bar = H.mk('div', 'pbs'); bar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;max-width:none;margin-bottom:4px'; for (const [k, n] of [['browse', '🔎 Cars'], ['parts', '🔩 Parts'], ['sell', '💲 Sell car'], ['msgs', '💬 Messages']]) bar.appendChild(H.btn(n, () => { this.msub = k; this.sel = null; }, k === 'parts' ? 'on' : '')); top.appendChild(bar); partsMarket(H, this, top); }
 
+// ================= DRIVERS WANT THEIR CARS BACK · THE UPDATE CHAIN ENDS HERE =================
+// Drivers you pulled out, threw from a crash or whose alarm you set off come back for their car, and drive off
+// when hurt or once you give up. This file also declares `update`, the top of the update0 <- updateK <- updateZ
+// chain; every later `update = function` wraps this one.
 // ---------- drivers want their cars back: carjacked / crash-ejected / alarm owners return to their car and drive off when hurt or once you give up ----------
 function tagOwner(q, c, hurtOnly) {
   if (!q || q.dead || !c || c.dead || c.d.boat || q.role === 'cop' || q.role === 'swat' || c.missionCar) return;
@@ -8875,21 +8803,11 @@ const r5 = n => Math.round(n / 5) * 5;
 const pct = c => Math.round(c * 100) + '%';
 const condCol = c => c >= .7 ? '#57e389' : c >= .4 ? '#f2c230' : c >= .12 ? '#ff9f43' : '#ff6b6b';
 // ---- what's on a car (record or live car) ----
-function pcSlots(type, mods, missing, noEng) {
-  const out = [], se = stockEng(type), req = buildReq(type);
-  if (se && !noEng) out.push('eng');
-  for (const k in req) if (req[k] - ((missing || {})[k] | 0) > 0) out.push(k);
-  for (const k in mods || {}) if (MODOPTS[k] && !PCOSM.has(k) && mods[k] > 0) out.push('m:' + k);
-  return out;
-}
+/* pcSlots(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 const pcW = s => s === 'eng' ? 4 : s.startsWith('m:') ? .4 : (MECHW[s] || 1);
 function pcAvg(pc, slots) { let a = 0, w = 0; for (const s of slots) { a += pc[s] * pcW(s); w += pcW(s); } return w ? a / w : 1; }
 function engOf(type, mods, noEng) { if (noEng) return null; return mods && mods.swp ? ENGS[mods.swp].id : stockEng(type); }
-function slotPrice(s, type, mods) {
-  if (s === 'eng') { const e = engOf(type, mods); return e && ITEMS[e] ? ITEMS[e].v : 1500; }
-  if (s.startsWith('m:')) { const k = s.slice(2), o = MODOPTS[k] && MODOPTS[k].o[(mods || {})[k] | 0]; return (o && o[1]) || 150; }
-  return (ITEMS[s] ? ITEMS[s].v : 150) * Math.max(1, buildReq(type)[s] | 0);
-}
+/* slotPrice(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 // build / sync the per-part conditions against the car's current overall condition
 function ensurePC(o, type, condNow) {
   const mods = o.mods || {}, slots = pcSlots(type, mods, o.missing, o.noEng); const fresh = !o.pc; o.pc = o.pc || {};
@@ -8931,9 +8849,8 @@ function withConds(give, fn) {
 }
 const pickIdx = (a, c) => { let bi = 0, bd = 9; a.forEach((x, i) => { const d = Math.abs(x - c); if (d < bd) { bd = d; bi = i; } }); return bi; };
 function withPick(id, c, fn) { G._pick = c === undefined ? null : { id, c }; try { return fn(); } finally { G._pick = null; } }
-const avgOf = a => a && a.length ? a.reduce((x, y) => x + y, 0) / a.length : 1;
 // ---- wrap every fit / pull so conditions travel with the parts ----
-function slotFor(id) { if (id.includes(':')) return 'm:' + id.split(':')[0]; if (ITEMS[id] && id.startsWith('eng_')) return 'eng'; return id; }
+/* slotFor(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 function carryOp(t, fn, after) { const pc = tPC(t); const used = withConds(id => pc[slotFor(id)] !== undefined ? pc[slotFor(id)] : 1, fn); if (after) after(pc, used); tRecalc(t); }
 {
   const _tFit = tFit, _tPull = tPull, _pullMech = pullMech, _fitMech = fitMech, _tPullEng = tPullEng, _tFitEng = tFitEng;
@@ -8957,11 +8874,7 @@ function effSt(d, mods, pc) { const st = Object.assign({}, calcSt(d, mods || {})
   st.acc *= f; st.max *= (.88 + .12 * f); if (typeof st.grip === 'number') st.grip *= .82 + .18 * Math.min(1, w + .2); return st; }
 { const _am = applyMods; applyMods = function (c, m) { _am(c, m); if (c.pc && c.st) { const e = effSt(c.d, c.mods, c.pc); c.st = Object.assign({}, c.st, { max: e.max, acc: e.acc, grip: e.grip !== undefined ? e.grip : c.st.grip }); } }; }
 // what a part does compared with stock (and with a fresh one)
-function slotEffect(t, s) { const m = t.mods, pc = tOwner(t).pc || {}, cur = effSt(t.d, m, pc), wo = Object.assign({}, m), pc2 = Object.assign({}, pc);
-  if (s === 'eng') { if (wo.swp) wo.swp = 0; delete pc2.eng; } else if (s.startsWith('m:')) { wo[s.slice(2)] = 0; delete pc2[s]; } else delete pc2[s];
-  const base = effSt(t.d, wo, pc2), out = [], dp = (a, b) => Math.round((a / b - 1) * 100);
-  for (const [f, n] of [['acc', 'accel'], ['max', 'speed'], ['grip', 'grip']]) { if (typeof cur[f] !== 'number' || !base[f]) continue; const v = dp(cur[f], base[f]); if (Math.abs(v) >= 1) out.push((v > 0 ? '+' : '') + v + '% ' + n); }
-  return out.length ? out.join(', ') + ' vs ' + (s === 'eng' || s.startsWith('m:') ? 'stock' : 'new') : ''; }
+/* slotEffect(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 // ---- wear from driving: tuned engines and worn parts wear faster ----
 function wearTick(dt) { const c = pCar(); if (!c || !c.owned || c.d.pedal || c.d.boat || G.scene) return; const sp = Math.abs(c.spd || 0); if (sp < 50) return;
   if (!c.pc) ensurePC(c, c.type, c.hp / c.st.hp); const pc = c.pc, m = c.mods || {}, r = dt * Math.min(1.6, sp / 380);
@@ -8983,10 +8896,6 @@ function scrapLoose(id, pc0) { const a = lcList(id); if (!a.length) return; a.so
 // ---- UI helpers used by the garage screen ----
 function condTag(c) { return c === undefined ? '' : ' · ' + pct(c) + (c < REPAIR_MIN ? ' BROKEN' : c < .4 ? ' worn' : ''); }
 function fixBtn(H, t, s) { const pc = tOwner(t).pc || {}, c = pc[s]; if (c === undefined || c >= .95) return []; const price = slotPrice(s, t.type, t.mods); if (c < REPAIR_MIN) return [H.btn('Junk', () => toast('Too far gone — pull it, scrap it, fit a fresh one'), '', true)]; const cost = repairCost(price, c); return [H.btn('Fix ' + money(cost), () => fixSlot(t, s), cost > price * .45 ? 'r' : '')]; }
-function looseInfo(id) { const a = lcList(id).slice().sort((x, y) => y - x); if (!a.length) return ''; return a.length === 1 ? pct(a[0]) : a.slice(0, 5).map(pct).join(' · ') + (a.length > 5 ? ' …' : ''); }
-function looseBtns(H, id) { const a = lcList(id); if (!a.length) return []; const worst = Math.min(...a), fixable = a.filter(c => c >= REPAIR_MIN && c < .95), out = [];
-  if (fixable.length) { const w = Math.min(...fixable), cost = repairCost(loosePrice(id), w); out.push(H.btn('Fix ' + money(cost), () => fixLoose(id), cost > loosePrice(id) * .45 ? 'r' : '')); }
-  if (worst < .7) out.push(H.btn('Scrap', () => scrapLoose(id))); return out; }
 function tintRow(r, c) { if (c === undefined) return r; const s = r.querySelector('small'); if (s) { const i = s.textContent.lastIndexOf(pct(c)); if (i >= 0) s.innerHTML = s.textContent.slice(0, i).replace(/</g, '&lt;') + '<b style="color:' + condCol(c) + '">' + s.textContent.slice(i).replace(/</g, '&lt;') + '</b>'; } return r; }
 // swap a worn fitted component for a better loose one (no missing slot needed)
 function mechSwap(t, k) { const pc = tPC(t), a = lcList(k); if (!a.length) return; a.sort((x, y) => y - x); const i = G._pick && G._pick.id === k ? pickIdx(a, G._pick.c) : 0; const cur = pc[k] === undefined ? 1 : pc[k]; if (Math.abs(a[i] - cur) < .005) return toast('Same condition as the fitted one'); const have = (reqOf(t.type)[k] | 0) - (t.missing[k] | 0), nw = (cur * (have - 1) + a[i]) / Math.max(1, have); a[i] = cur; pc[k] = nw; tRecalc(t); Snd.play('ratchet'); toast('Swapped — ' + ITEMS[k].n + ' now ' + pct(nw)); doSave(true); }
@@ -9000,18 +8909,7 @@ function mechSwap(t, k) { const pc = tPC(t), a = lcList(k); if (!a.length) retur
 function effTag(t, s) { const e = slotEffect(t, s); return e ? ' · ' + e : ''; }
 // loose stock, unstacked: one row per condition so you pick exactly which one goes in
 function looseGroups(id) { const a = lcList(id).slice().sort((x, y) => y - x), out = []; for (const c of a) { const g = out.find(o => Math.round(o.c * 20) === Math.round(c * 20)); if (g) g.n++; else out.push({ c, n: 1 }); } return out; }
-function looseRows(H, col, t, e, se, req, M, m) { let any = 0; const mm = { d: t.d, type: t.type, mods: m };
-  const row = (icon, name, id, g, hint, fitBtn) => { any = 1; const btns = []; if (fitBtn) btns.push(fitBtn);
-    if (g.c >= REPAIR_MIN && g.c < .95) { const cost = repairCost(loosePrice(id), g.c); btns.push(H.btn('Fix ' + money(cost), () => fixLoose(id, g.c), cost > loosePrice(id) * .45 ? 'r' : '')); }
-    if (g.c < .7) btns.push(H.btn('Scrap', () => scrapLoose(id, g.c)));
-    tintRow(H.row(col, icon, name + (g.n > 1 ? ' ×' + g.n : ''), hint + ' · ' + pct(g.c) + (g.c < REPAIR_MIN ? ' BROKEN' : g.c < .4 ? ' worn' : ''), btns), g.c); };
-  if (se) for (const id of ['eng_i4', 'eng_i4t', 'eng_v6', 'eng_v8', 'eng_sc8', 'eng_ev', 'eng_bike']) { if (!partHave(id) || !ITEMS[id]) continue; const fits = engFits(t, id);
-    for (const g of looseGroups(id)) row('⚙', ITEMS[id].n, id, g, !fits ? 'Doesn\'t fit' : e === id ? 'Same engine as fitted — swap this one in' : e ? 'Swap — old engine back to stock' : 'Drop it in', fits ? H.btn(e === id ? 'Swap' : 'Fit', () => withPick(id, g.c, () => tFitEng(t, id)), 'y') : null); }
-  for (const k of MECH) { if (!partHave(k)) continue; const need = (M[k] | 0) > 0;
-    for (const g of looseGroups(k)) row('🔧', ITEMS[k].n, k, g, need ? 'This car is missing ' + M[k] : req[k] ? 'Swap with the fitted one' : 'Not used on this vehicle', need ? H.btn('Fit', () => withPick(k, g.c, () => fitMech(t, k)), 'y') : req[k] ? H.btn('Swap', () => withPick(k, g.c, () => mechSwap(t, k)), 'y') : null); }
-  const PRT = PARTS(); Object.keys(PRT).filter(id => PRT[id] > 0).sort().forEach(id => { const [k, vs] = id.split(':'), v = +vs; if (!MODOPTS[k]) return; const o = modOpts(k, mm), fits = tgtKeys(t).includes(k) && v < o.length, cur = (m[k] | 0) === v;
-    for (const g of looseGroups(id)) row('📦', partN(k, v, fits ? mm : null), id, g, !fits ? 'Doesn\'t fit' : cur ? 'Same part fitted — swap this one in' : (m[k] | 0) ? 'Swap — ' + o[m[k]][0] + ' back to stock' : 'Bolt it on', fits ? H.btn(cur ? 'Swap' : 'Fit', () => withPick(id, g.c, () => tFit(t, k, v)), 'y') : null); });
-  return any; }
+/* looseRows(): replaced by the version in zz_slots.js (only the last declaration of a function is used) */
 // ---- worn / broken parts drag the resale value down ----
 function partsAdjValue(r, v) { if (!r || !r.pc) return v; let loss = 0; const m = r.mods || {};
   for (const s in r.pc) { const c = r.pc[s]; if (s.startsWith('m:')) { const k = s.slice(2), o = MODOPTS[k] && MODOPTS[k].o[m[k] | 0]; if (o && o[1]) loss += o[1] * .45 * (1 - c) * .9; } if (c < REPAIR_MIN) loss += slotPrice(s, r.type, m) * .25; }
@@ -9360,6 +9258,7 @@ function insTick(dt) { if ((G.insT = (G.insT || 0) - dt) > 0) return; G.insT = .
   for (const cl of L) { const full = garUsed() >= garCap(); const row = H.row(c0, '🛡', cl.name + ' — insurance lot', full ? 'Waiting for garage space' : (cl.wreck ? 'Rebuilt after it was wrecked' : 'Towed after you went down') + ' · fee ' + money(cl.fee), [H.btn('Pay ' + money(cl.fee), () => settleClaims(true), 'y', full)]); c0.insertBefore(row, c0.children[1] || null); } return r; }; }
 
 // ================= EXHAUST VOICES: stock is muffled, sport burbles, a straight pipe is raw & crackly, a race system screams and backfires =================
+// Exhaust sound profiles per exhaust part (EXHP).
 const EXHP = [
   // muf: muffler (main engine lowpass ×) · rum: low rumble gain · rumLP: rumble tone · rasp: high-rev rasp amount · rf: rasp harmonic · drv: distortion · crk: off-throttle crackle per second · spit: on-throttle spits at high revs · big: share of big bangs
   { muf: .55, rum: .5, rumLP: 170, rasp: 0, rf: 2, drv: 1, crk: 0, spit: 0, big: 0, rough: 0 },
@@ -9428,6 +9327,7 @@ function econRealty() { if (!W || !W.realty || W._econ) return; W._econ = 1; for
   if (MODOPTS.swp) MODOPTS.swp.o.forEach((o, i) => { const e = ENGS[i]; if (i && e && ITEMS[e.id]) o[1] = Math.round(ITEMS[e.id].v * 1.25 / 50) * 50; }); }
 
 // ================= MENU CLEAN-UP: one garage screen, one parts catalogue =================
+// Points every garage button at the one garage screen and tidies property slots.
 function openGarageAny() { const gs = homeGarages(); if (!gs.length) return toast('No garage here'); const p = G.scene ? G.outPos : G.player; let g = gs[0]; for (const h of gs) if (dist2(h.x, h.y, p.x, p.y) < dist2(g.x, g.y, p.x, p.y)) g = h; Panel.open('hgarage', { g }); }
 { const pj = PMODES.project; PMODES.project = function (H) { if (typeof migrateShells === 'function') migrateShells(); this.tab = 'order'; const r = pj.call(this, H); H.title.textContent = '🛒 Car parts & shells — delivered to your garage';
   const tabs = H.el.querySelector('.ptabs'); if (tabs) { tabs.innerHTML = ''; const mk = (t, f) => { const b = H.mk('button', '', t); b.onclick = () => { Snd.play('ui'); f(); }; tabs.appendChild(b); }; mk('🅿 Garage & workshop', openGarageAny); if (G.scene) mk('← Stash', () => Panel.open('store', { kind: 'home' })); mk('📱 Phone', () => Panel.open('phone', { tab: 'shop' })); }
@@ -9527,16 +9427,10 @@ if (0) { const _gp = garagePad; garagePad = function (b) { if (b.gpad2 !== undef
 { const _hg = hgTick; hgTick = function () { const c = pCar(); if (c && !G.scene) { const g = homeGarages().find(g => g.bld && onPad(g, c)); if (g && c.spd > 90) { c.vx *= .9; c.vy *= .9; } } _hg(); }; }
 
 // ================= WALK-IN GARAGE: a real room with your cars parked in bays (drive in → the car is parked, you step out inside) =================
-function garLayout(n) { const per = Math.min(Math.max(n, 3), 5), rows = Math.ceil(n / per); return { per, rows, w: Math.max(9, Math.ceil(per * 2.3 + 2.4)), h: Math.ceil(rows * 3.5 + 3.6) }; }
-function garSig() { return myCars().map(r => recId(r) + JSON.stringify([r.type, r.mods, r.missing, r.noEng, r.shell])).join('|') + '#' + garCap(); }
-function garItems(s) { const L = myCars(), cap = Math.max(garCap(), L.length), lay = garLayout(cap), items = [];
-  for (let i = 0; i < cap; i++) { const col = i % lay.per, row = Math.floor(i / lay.per), bx = 1.3 + col * 2.3, by = 1.2 + row * 3.5, r = L[i]; if (r) recId(r);
-    if (r) { const d = CAR_TYPES[r.type], lw = Math.min(1.5, d.W * 2 / T), lh = Math.min(3, d.L * 2 / T); items.push({ t: 'gcar', x: bx + (1.9 - lw) / 2, y: by + (3 - lh) / 2, w: lw, h: lh, bx, by, rid: r.id, used: 0 }); }
-    else items.push({ t: 'gbay', x: bx, y: by, w: 1.9, h: 3, used: 0, small: 1, flat: 1, n: i + 1 }); }
-  items.push({ t: 'gshelf', x: lay.w - 1.75, y: lay.h - 3.4, w: .7, h: 2, used: 0 }); s.items = items; s.sig = garSig(); }
-function enterGarage(g) { const lay = garLayout(Math.max(garCap(), myCars().length)), w = lay.w, h = lay.h, solid = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x === 0 || y === 0 || x === w - 1 || y === h - 1) solid[y * w + x] = 1;
-  const dx = Math.floor(w / 2); solid[(h - 1) * w + dx] = 0; const s = { b: g.b, garage: g, w, h, floor: 'concrete', items: [], npcDefs: [], solid, door: { x: (dx + .5) * T, y: (h - .6) * T }, peds: [], loot: {} }; garItems(s);
-  const p = G.player; G.outPos = { x: g.ax + g.f[0] * 12, y: g.ay + g.f[1] * 12, b: g.b }; G.scene = s; p.x = s.door.x; p.y = s.door.y - 44; p.a = -Math.PI / 2; p.kx = p.ky = 0; G.fade = 1; G.sitting = null; G.hgIn = g; Snd.play('door'); toast((g.b.name === 'Your Apartment' ? 'Your garage' : 'Garage') + ' · ' + myCars().length + '/' + garCap()); }
+/* garLayout(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
+/* garSig(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
+/* garItems(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
+/* enterGarage(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
 function garRoomTick() { const s = G.scene; if (!s || !s.garage) return; if ((G.grT = (G.grT || 0) - 1) > 0) return; G.grT = 20; if (s.sig !== garSig()) garItems(s); }
 function garCarObj(it) { const r = myCars().find(r => r.id === it.rid); if (!r) return null; if (!it.car) { const c = new Car(r.type, 0, 0, -Math.PI / 2); applyMods(c, Object.assign({}, r.mods || {})); if (r.mods && r.mods.p) c.color = r.mods.p; c.missing = r.missing || {}; c.noEng = r.noEng; c.ai = { mode: 'parked' }; it.car = c; } it.car.x = (it.bx + .95) * T; it.car.y = (it.by + 1.5) * T; return it.car; }
 { const _di = drawItem; drawItem = function (it, s) { const g = ctx;
@@ -9889,6 +9783,7 @@ function beaterTick(dt) { if ((G.btT = (G.btT || 0) - dt) > 0) return; G.btT = .
   const _dc = deliverCar; deliverCar = function (i) { const rec = myCars()[i], n = G.cars.length; _dc(i); const c = G.cars[G.cars.length - 1]; if (rec && rec.beat && G.cars.length > n && c && c.type === rec.type) c.beater = rec.beat; }; }
 
 // ================= MORE RIDES: hot hatch, wagon, little bug, lowrider, rally car, hearse, grand tourer, old farm truck =================
+// Adds the car types listed above to CAR_TYPES, with street spawn weights.
 Object.assign(CAR_TYPES, {
   hatch: { name: 'Zippa R', L: 30, W: 16.5, max: 640, acc: 560, steer: 3.3, grip: 9.8, hp: 95, mass: .85, off: .1, eb: 45, cols: ['#f4f4f4', '#d50000', '#1565c0', '#ffd600', '#212121', '#00897b'],
     deco(g, L, Wd) { g.fillStyle = '#111'; g.fillRect(-.6, 1.2, 1.5, Wd - 2.4); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(L * .78, Wd / 2 - 1.4, L * .1, 2.8); g.fillStyle = '#d32f2f'; g.fillRect(L * .93, 1.4, .8, Wd - 2.8); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(L * .45, Wd / 2 - 2.2, L * .5, .7); g.fillRect(L * .45, Wd / 2 + 1.5, L * .5, .7); } },
@@ -10281,34 +10176,13 @@ function gTile(H, grid, side, key, e, name, n, opt) { const P = Panel, t = H.mk(
   grid.appendChild(t); return t; }
 function gGrid(H, col, side) { const g = H.mk('div', 'ggrid'); g.dataset.side = side; col.appendChild(g); return g; }
 function gDetail(H, col, e, name, sub, btns) { const d = H.mk('div', 'gdet'); d.appendChild(H.mk('span', 'gde', e)); const t = H.mk('div', 'gdt'); t.appendChild(H.mk('b', '', name)); if (sub) t.appendChild(H.mk('small', '', sub)); d.appendChild(t); const bb = H.mk('div', 'pbs'); (btns || []).forEach(b => b && bb.appendChild(b)); d.appendChild(bb); col.insertBefore(d, col.children[1] || null); return d; }
-const gunTiles = ammo => { const o = {}; for (const id in ammo) if (ammo[id] > 0 && WI[id] !== undefined) o['gun:' + id] = ammo[id]; return o; };
 const playerGuns = () => { const o = {}, p = G.player; for (let i = 1; i < WEAPONS.length; i++) if (p.ammo[i] > 0) o['gun:' + WEAPONS[i].id] = p.ammo[i]; return o; };
 let gunIcon = id => Panel.icon(id, WI[id]);
 
 // ---------------- two-sided transfer screen (bag ⇄ stash / trunk / farm) ----------------
 // A, B: { side, name, obj, cap, weight(), guns (bool), empty }
-function moveItems(from, to, id, n) { if (id.startsWith('gun:')) { const g = id.slice(4), p = G.player;
-    if (from.side === 'bag') { const a = p.ammo[WI[g]] | 0; if (!a) return; if (!to.guns) return toast('Guns only go in your home gun locker'); G.stash.guns[g] = (G.stash.guns[g] | 0) + a; p.ammo[WI[g]] = 0; p.clip[WI[g]] = 0; if (p.weapon === WI[g]) p.weapon = bestWeapon(); }
-    else { giveWeapon(g, G.stash.guns[g] | 0); delete G.stash.guns[g]; } Snd.play('cock'); return; }
-  const it = ITEMS[id], room = it.w ? Math.floor((to.cap - to.weight()) / it.w) : 99999, k = Math.min(n, from.obj[id] | 0, room); if (k <= 0) { Snd.play('bad'); toast(to.name + ' is full'); return; }
-  from.obj[id] -= k; if (!from.obj[id]) delete from.obj[id]; to.obj[id] = (to.obj[id] | 0) + k; Snd.play('rustle'); }
-function transferView(H, A, B, extraFoot) { const P = Panel, sides = { [A.side]: [A, B], [B.side]: [B, A] }, present = new Set();
-  const listOf = S => { const ids = Object.keys(S.obj).filter(k => ITEMS[k] && S.obj[k] > 0); if (S.guns) { const g = S.side === 'bag' ? playerGuns() : gunTiles(G.stash.guns); ids.push(...Object.keys(g)); } return ids; };
-  const countOf = (S, id) => id.startsWith('gun:') ? (S.side === 'bag' ? G.player.ammo[WI[id.slice(4)]] : G.stash.guns[id.slice(4)]) | 0 : S.obj[id] | 0;
-  for (const S of [A, B]) for (const id of listOf(S)) present.add(gcatOf(id));
-  if (P.gsel && !sides[P.gsel.side]) P.gsel = null; if (P.gsel && !countOf(sides[P.gsel.side][0], P.gsel.key)) P.gsel = null;
-  [A, B].forEach((S, i) => { const c = H.col(S.name + '  ' + S.weight() + ' / ' + S.cap); gCap(H, c, S.weight(), S.cap); if (!i) gControls(H, c, present); else c.appendChild(H.mk('div', 'ghint', 'Tap an item to move part of a stack · press and drag to move it all'));
-    const g = gGrid(H, c, S.side), f = P.gfilt || 'all', ids = gSort(listOf(S).filter(id => f === 'all' || gcatOf(id) === f), S.obj);
-    for (const id of ids) { const O = sides[S.side][1], gun = id.startsWith('gun:'), n = countOf(S, id); gTile(H, g, S.side, id, gun ? '🔫' : ITEMS[id].e, gun ? WEAPONS[WI[id.slice(4)]].name : ITEMS[id].n, gun ? n + 'rd' : n, { canvas: gun ? gunIcon(id.slice(4)) : null, drop: side => side === O.side && moveItems(S, O, id, 9999) }); }
-    if (!ids.length) g.appendChild(H.mk('div', 'pempty', S.empty || 'Empty.')).style.gridColumn = '1 / -1'; });
-  // the selected stack: move some or all of it
-  if (P.gsel) { const [S, O] = sides[P.gsel.side], id = P.gsel.key, gun = id.startsWith('gun:'), n = countOf(S, id), col = H.body.querySelectorAll('.pcol')[S === A ? 0 : 1], arrow = S === A ? '→' : '←';
-    const btns = gun ? [H.btn(arrow + ' ' + (S.side === 'bag' ? 'Lock it up' : 'Take it'), () => { moveItems(S, O, id, 1); P.gsel = null; }, 'y', S.side === 'bag' && !O.guns)] : [n > 1 ? H.btn(arrow + ' 1', () => moveItems(S, O, id, 1)) : null, n > 3 ? H.btn(arrow + ' Half', () => moveItems(S, O, id, Math.ceil(n / 2))) : null, H.btn(arrow + ' All ' + n, () => { moveItems(S, O, id, 9999); if (!(S.obj[id] > 0)) P.gsel = null; }, 'y')];
-    if (!gun && S.side === 'bag') { const it = ITEMS[id]; if (it.heal || it.armor || it.repair || DFX[id]) btns.unshift(H.btn(DFX[id] ? 'Take' : 'Use', () => useInv(id))); }
-    gDetail(H, col, gun ? '🔫' : ITEMS[id].e, gun ? WEAPONS[WI[id.slice(4)]].name + ' · ' + n + ' rounds' : ITEMS[id].n + ' ×' + n, gun ? '' : itemInfo(id), btns); }
-  const fr = H.mk('div', ''); fr.style.cssText = 'display:flex;gap:6px;width:100%'; const fb = (l, f, dis) => { const b = H.btn(l, f, '', dis); b.style.flex = '1'; b.style.margin = '0'; fr.appendChild(b); };
-  const f = P.gfilt || 'all', bulk = (S, O) => { for (const id of listOf(S).filter(id => !id.startsWith('gun:') && (f === 'all' || gcatOf(id) === f))) moveItems(S, O, id, 9999); };
-  fb('Move ' + (f === 'all' ? 'all' : GCATS.find(x => x[0] === f)[1]) + ' →', () => bulk(A, B)); fb('← Take ' + (f === 'all' ? 'all' : GCATS.find(x => x[0] === f)[1]), () => bulk(B, A)); if (extraFoot) extraFoot(H, fb); H.foot.appendChild(fr); fr.querySelectorAll('.pb').forEach(b => b.style.padding = '8px 6px'); }
+/* moveItems(): replaced by the version in zz_guns5.js (only the last declaration of a function is used) */
+/* transferView(): replaced by the version in zz_guns5.js (only the last declaration of a function is used) */
 const BAG = () => ({ side: 'bag', name: 'Backpack', obj: G.inv, cap: invCap(), weight: invWeight, guns: false, empty: 'Your bag is empty.' });
 // home stash & car trunks
 { const ps = PMODES.store; PMODES.store = function (H) { const r = ps.call(this, H), home = this.opt.kind === 'home', car = this.opt.car; if (home && this.tab && this.tab !== 'stash') return r;
@@ -10681,8 +10555,7 @@ function usedBin(kind) { const key = kind + G.day; G._ub = G._ub || {}; if (G._u
     const c = {}; for (const [kk] of GCOMP) c[kk] = +(lo + rng() * (hi - lo)).toFixed(2); if (m.sight) c.sight = +(lo + rng() * (hi - lo)).toFixed(2); if (m.laser) c.laser = +(lo + rng() * (hi - lo)).toFixed(2);
     L.push({ k: kind + k, id, m, c, ammo: Math.round(WEAPONS[WI[id]].ammo0 * (.3 + rng() * .5)), price: Math.round(gunValue(id, m, c) * (kind === 'pawn' ? .85 : 1.05) / 10) * 10, sold: 0 }); }
   return G._ub[key] = L; }
-function buyUsed(u) { const has = ownsGun(u.id), credit = has ? Math.round(gunValue(u.id) * .35 / 10) * 10 : 0, go = () => { if (!payAny(Math.max(0, u.price - credit))) return; if (has) dropGun(u.id); G.wmods[u.id] = Object.assign({}, u.m); for (const s in u.m) if (u.m[s]) G.wown[u.id + s + u.m[s]] = 1; WCOND()[u.id] = Object.assign({}, u.c); giveWeapon(u.id, u.ammo); u.sold = 1; PWC = {}; Snd.play('cock'); doSave(true); Panel.render(); };
-  if (!has) return go(); say('Trade in?', 'You already own a ' + WEAPONS[WI[u.id]].name + '. Trade it in for ' + money(credit) + ' off?', [{ t: 'Trade in · pay ' + money(Math.max(0, u.price - credit)), c: 'y', f: go }, { t: 'Never mind' }]); }
+/* buyUsed(): replaced by the version in zz_guns3.js (only the last declaration of a function is used) */
 function usedCol(H, kind) { const P = Panel, L = usedBin(kind).filter(u => !u.sold), c = H.col(kind === 'pawn' ? 'Used guns — no questions asked' : 'Used bin — restocked daily');
   if (!L.length) { H.empty(c, 'Picked clean. Check back tomorrow.'); return; } if (!L.some(u => u.k === P.ubSel)) P.ubSel = L[0].k; const g = gGrid(H, c, 'ub');
   for (const u of L) { const avg = GCOMP.reduce((s, [k, , w]) => s + u.c[k] * w, 0) / .9, t = gTile(H, g, 'ub', 'gun:' + u.id, '🔫', WEAPONS[WI[u.id]].name, money(u.price).replace('$', '$'), { canvas: gunIconBig(u.id), cond: avg }); t.onclick = e => { e.stopPropagation(); Snd.play('ui'); P.ubSel = u.k; Panel.render(); }; if (u.k === P.ubSel) t.classList.add('sel'); t.classList.add('gun'); }
@@ -10950,7 +10823,6 @@ function doSell(b) { const I = placeInfo(b), L = LIFE(); if (I.last || I.full) r
   if (G.save.spawn === b.id) { const h = homeB(); G.save.spawn = h ? h.id : undefined; }
   G.hgT = 0; garAssign(); addCash(I.val + I.safe); Snd.play('cash'); msg('🏷 Sold ' + I.name + ' for ' + money(I.val + I.safe) + '.', '#2ecc71');
   if (G.scene && (G.scene.b === b || (G.scene.garage && G.scene.garage.b === b))) exitBuilding(); doSave(true); if (Panel.mode) Panel.render(); }
-function sellProperty(id) { return sellPlace(W.buildings[id]); }
 function sellRow(H, col, b) { const I = placeInfo(b), sub = money(I.val + I.safe) + (I.slots ? ' · −' + I.slots + ' garage' : '') + (I.last ? ' · your only home — can\'t sell' : I.full ? ' · garage too full' : '');
   return H.row(col, '🏷', 'Sell ' + I.name, sub, [H.btn('Sell…', () => sellPlace(b), 'r', I.last)]); }
 const myPlaces = () => { const out = [], a = aptB(); if (a && aptMine()) out.push(a); for (const id of Object.keys(LIFE().own)) { const b = W.buildings[id]; if (b && b.realty && !b.realty.apt) out.push(b); } return out; };
@@ -11639,7 +11511,6 @@ for (const m in UNIFY) { const f = PMODES[m]; if (typeof f !== 'function') conti
 (() => { const st = document.createElement('style'); st.textContent = `#panel .gtile.dim{opacity:.45}#panel .ggrid[data-side=shop]{margin-bottom:8px}#panel .ggrid[data-side=shop] .gtile .ge{font-size:30px}#panel .gdet .gde{font-size:34px;display:flex;align-items:center;justify-content:center;min-width:60px}#panel .gdet .pbs{flex-wrap:wrap;gap:6px}#panel .gdet .pbs .pb{min-height:40px}#panel .gdet2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#141924;border:2px solid #4fc3f7;border-radius:12px;padding:8px;margin-top:8px}#panel .gdet2 .gde{min-width:60px;display:flex;justify-content:center;font-size:32px}#panel .gdet2 .gdt{flex:1 1 55%;display:flex;flex-direction:column;min-width:0}#panel .gdet2 .gdt b{color:#fff;font:800 14px Rubik,system-ui,sans-serif}#panel .gdet2 .gdt small{color:#9aa3b5;font:600 12px Rubik,system-ui,sans-serif}#panel .gdet2 .pbs{width:100%;display:flex;gap:6px;flex-wrap:wrap}#panel .gdet2 .pbs .pb{flex:1;min-height:42px;margin:0}#panel .gsheetc .gdet{flex-wrap:wrap;align-items:flex-start}#panel .gsheetc .gdet .gdt{flex:1 1 55%;min-width:0}#panel .gsheetc .gdet .pbs{width:100%;max-width:none;display:flex;gap:6px;margin-top:6px}#panel .gsheetc .gdet .pbs .pb{flex:1;padding:12px 8px}`; document.head.appendChild(st); })();
 
 // ================= DRAWN ICONS FOR GUN ATTACHMENTS (ids like "wm:muz:1") — everything you can own gets a real icon =================
-function wmName(s, v) { const o = WSLOTS[s] && WSLOTS[s].o[v]; return o ? o[0].split(' —')[0] : s; }
 function drawWmIcon(g, s, v) { const n = (WSLOTS[s] && WSLOTS[s].o[v] ? WSLOTS[s].o[v][0] : '').toLowerCase(), D = '#2b2f36', M = '#555c66', L = '#8a939e', R = (x, y, w, h, c, r) => { g.fillStyle = c; if (r) { rr(g, x, y, w, h, r); g.fill(); } else g.fillRect(x, y, w, h); };
   g.save(); icShadow(g, 1);
   if (/suppress/.test(n)) { R(10, 38, 76, 20, D, 9); R(12, 41, 72, 4, 'rgba(255,255,255,.18)'); for (let x = 22; x < 80; x += 12) R(x, 38, 2, 20, 'rgba(0,0,0,.35)'); R(80, 43, 8, 10, M, 2); }
@@ -11767,15 +11638,7 @@ const GRN = ['Stock', 'Match-grade', 'Competition'], GRM = [1, 2.2, 4], GRB = [n
 const cgrade = (id, k) => ((gcond(id).g || {})[k]) | 0, setGrade = (id, k, g) => { const c = gcond(id); c.g = Object.assign({}, c.g); c.g[k] = g; };
 const GRFX = { barrel: ['Tighter groups, more range, a little more damage', '−15% spread · +8% range · +5% damage', '−30% spread · +18% range · +10% damage'], action: ['Faster, crisper cycling', '+10% fire rate', '+20% fire rate'], mag: ['Bigger, smoother-feeding magazine', '+15% capacity · 10% faster reload', '+30% capacity · 20% faster reload'] };
 const coreScrap = (id, k, c) => Math.max(5, Math.round(compPrice(id, k) * .08 * (.3 + c) / 5) * 5);
-function coreBench(H, P, id, shop) { const k = P.cslot.slice(2), c = gcond(id), cur = c[k] ?? 1, R = GCORE(), loose = k === 'frame' ? [] : R.filter(r => r.k === k && gfam(r.id) === gfam(id)), price = Math.round(compPrice(id, k) / 5) * 5;
-  const opts = [{ key: 'cur', name: 'Fitted', cv: coreIcon(id, k), cond: cur, badge: 'FITTED' }]; loose.forEach(r => opts.push({ key: 'l' + R.indexOf(r), name: (r.g ? GRN[r.g] + ' ' : 'Stock ') + coreName(k).split(' ')[0].toLowerCase(), cv: coreIcon(r.id, k), cond: r.c, badge: 'BENCH', badgeCls: 'own' }));
-  if (shop && k !== 'frame') for (let g = 0; g < 3; g++) opts.push({ key: 'new' + g, name: 'New ' + GRN[g].toLowerCase(), cv: coreIcon(id, k), cond: 1, price: money(Math.round(price * GRM[g] / 5) * 5), badge: GRB[g], badgeCls: 'own' }); if (!opts.some(o => o.key === P.copt)) P.copt = 'cur'; const sel = P.copt, done = () => { PWC = {}; P.copt = 'cur'; doSave(true); };
-  let card; if (sel === 'cur') { const sc = smithCost(id, k), btns = []; if (shop) btns.push(H.btn(sc ? 'Gunsmith repair  ' + money(sc) : 'No repair needed', () => { if (!payAny(sc)) return; c[k] = 1; Snd.play('ratchet'); done(); }, 'y', !sc || !canPay(sc))); else btns.push(H.btn(cur < .95 ? 'Clean & oil (slow, cheap)' : 'In good shape', () => startClean(id), 'y', cur >= .95));
-    card = { cv: coreIcon(id, k, 60), name: (cgrade(id, k) ? GRN[cgrade(id, k)] + ' ' : '') + coreName(k) + ' · ' + condWord2(cur) + ' ' + pct(cur), sub: k === 'frame' ? 'The frame is the gun itself — it can be repaired but not swapped.' : loose.length ? loose.length + ' spare on your bench fit this gun' : 'No spares on your bench. Strip a spare gun for parts' + (shop ? ', or buy a new one here.' : ', or buy new at a gun shop.'), desc: k === 'barrel' ? 'A worn barrel throws shots wide and short.' : k === 'action' ? 'A worn action misfires.' : k === 'mag' ? 'A worn magazine and feed jams.' : 'A worn frame rattles and can misfire.', btns }; }
-  else if (sel.startsWith('new')) { const g = +sel.slice(3), pr = Math.round(price * GRM[g] / 5) * 5; card = { cv: coreIcon(id, k, 60), name: 'New ' + GRN[g].toLowerCase() + ' ' + coreName(k).toLowerCase(), sub: g ? GRFX[k][g] : 'Factory spec — restores it to 100%', desc: (g ? GRFX[k][0] + '. ' : '') + 'Fit it now (your old one, ' + pct(cur) + ', goes to your bench) or buy it for the bench to stockpile.', btns: [H.btn('Buy & fit  ' + money(pr), () => { if (!payAny(pr)) return; R.push({ id, k, c: cur, g: cgrade(id, k) }); c[k] = 1; setGrade(id, k, g); Snd.play('ratchet'); done(); }, 'y', !canPay(pr)), H.btn('Buy for bench  ' + money(pr), () => { if (!payAny(pr)) return; R.push({ id, k, c: 1, g }); Snd.play('cash'); toast('On your bench at home'); doSave(true); }, '', !canPay(pr))] }; }
-  else { const r = R[+sel.slice(1)]; card = { cv: coreIcon(r.id, k, 60), name: (r.g ? GRN[r.g] + ' ' : 'Stock ') + coreName(k).toLowerCase() + ' · ' + pct(r.c), sub: (r.g ? GRFX[k][r.g] + ' · ' : '') + (r.c > cur ? 'Better than the fitted one (' + pct(cur) + ')' : 'Worse than the fitted one (' + pct(cur) + ')'), btns: [H.btn('Swap it in', () => { const old = c[k] ?? 1, og = cgrade(id, k); c[k] = r.c; setGrade(id, k, r.g | 0); r.c = old; r.g = og; r.id = id; Snd.play('ratchet'); done(); }, 'y'), H.btn('Scrap  +' + money(Math.round(coreScrap(r.id, k, r.c) * GRM[r.g | 0])), () => { addCash(Math.round(coreScrap(r.id, k, r.c) * GRM[r.g | 0])); R.splice(R.indexOf(r), 1); done(); }, 'r')] }; }
-  const cv = H.mk('canvas', 'cfgpv'); cv.width = 360; cv.height = 150; drawGunPreview(cv, id, G.wmods[id] || {});
-  cfgRender(H, { title: WEAPONS[WI[id]].name + ' · ' + condWord2(gcAvg(id)) + ' ' + pct(gcAvg(id)) + (SIMPLE.guns ? '' : ' · misfire ' + Math.round(misfireChance(id) * 100) + '%'), top: cv, bars: barsEl(gunStats(id)), slotTitle: 'Core parts & attachment slots', selSlot: P.cslot, onSlot: s => { P.cslot = s; P.copt = null; P.pv = null; }, slots: coreSlots(id).concat(attTiles(id, !shop)), opts, selOpt: sel, onOpt: o => { P.copt = o; }, card }); }
+/* coreBench(): replaced by the version in zz_guns5.js (only the last declaration of a function is used) */
 // ---------- the gun rack: spare guns are their own items — carry one, or strip it for parts ----------
 function spareCarry(sp) { const id = sp.id, p = G.player, S = SPARES(); if (ownsGun(id)) { const mm = G.wmods[id] || {}, wc = Object.assign({}, gcond(id)); G.wmods[id] = sp.mods || {}; WCOND()[id] = sp.wc; sp.mods = mm; sp.wc = wc; } else { G.wmods[id] = sp.mods || {}; WCOND()[id] = sp.wc; giveWeapon(id, Math.max(sp.ammo | 0, WEAPONS[WI[id]].mag || 1)); S.splice(S.indexOf(sp), 1); }
   for (const s in G.wmods[id]) if (G.wmods[id][s]) G.wown[id + s + G.wmods[id][s]] = 1; PWC = {}; Snd.play('cock'); doSave(true); }
@@ -11832,8 +11695,8 @@ function gunshopAlarm() { const s = G.scene; if (!s || s.b.type !== 'gunshop' ||
 // keep them fighting until it's over
 { const _u = update; update = function (dt) { _u(dt); const s = G.scene; if (!s || !s.goHot || G.mode !== 'play') return; for (const q of s.peds) if (q.gunOwner && !q.dead && q.state !== 'fight') { q.state = 'fight'; q.target = G.player; q.timer = 60; } }; }
 
-function lawDir(a) { return Math.round(((a % TAU) + TAU) % TAU / (Math.PI / 2)) % 4; }
 // ================= A CITY THAT POLICES ITSELF: arrests you can watch, traffic stops, gang raids, people who react to bodies, and foot traffic in and out of buildings =================
+function lawDir(a) { return Math.round(((a % TAU) + TAU) % TAU / (Math.PI / 2)) % 4; }
 const LAW = { jobs: [] };
 const lawOn = () => G.mode === 'play' && !G.scene && stars() < 2;
 // ---------- helpers ----------
@@ -12575,7 +12438,6 @@ const facSup = g => { const F = FAC()[g]; return F ? F.sup : 60; };
 const facRivals = g => (G.save.facWars || []).filter(p => p.includes(g)).map(p => p[0] === g ? p[1] : p[0]);
 const facPriceMul = g => { const s = facSup(g); return s < 25 ? 1.8 : s < 45 ? 1.25 : s > 80 ? .9 : 1; };
 const facOut = g => facSup(g) < 12;
-const facSupWord = s => s < 12 ? 'dry' : s < 30 ? 'short' : s < 60 ? 'steady' : s < 85 ? 'well stocked' : 'flush';
 
 // ---------- hideouts ----------
 const HIDE = {};
@@ -12962,7 +12824,6 @@ function partIcon(f, k, t, px) { const c = document.createElement('canvas'); c.w
 // at Byte Depot's Tech Bar you buy new parts and add-ons and they fit them on the spot (old parts go to your bin).
 const devStatBars = d => { const s = devStats(d), pc = s.f === 'pc'; return [['Speed', s.speed / 9], pc ? ['Cracking', s.crack / 7] : ['Hack range', (s.range - 260) / 700], pc ? ['Storage', s.store / 6] : ['Charges', s.charges / 10], ['Cooling headroom', clamp(1.4 - s.heat, 0, 1)]]; };
 const locName = l => l === 'carry' ? 'on you' : 'on your home network';
-const myOffice = () => W.buildings.find(b => b.office && owned(b));
 function devHome(H, P, shop) { const D = DEV(), L = D.list;
   H.title.textContent = shop ? '🔧 Byte Depot Tech Bar' : '🖥 Electronics bench';
   const c = H.col('Your devices · ' + L.length); let sel = L.find(d => 'd' + d.uid === P.dwSel) || null; if (!sel) P.dwSel = null;
@@ -13454,7 +13315,6 @@ const SKS = () => { const S = G.save; if (!S.sk) { S.sk = {}; for (const k in SK
   // existing saves start with credit for what they've already done
   try { const H = S.hk; if (H && H.lvl) S.sk.hack.l = Math.min(SK_MAX, 1 + H.lvl * 2); const C = S.cook; if (C) S.sk.cook.l = Math.min(10, 1 + Math.floor(Object.values(C).reduce((a, v) => a + (v | 0), 0) / 3)); } catch (e) { } }
   for (const k in SKDEF) if (!S.sk[k]) S.sk[k] = { l: 1, x: 0 }; return S.sk; };
-const skF = k => (SKS()[k].l - 1) / (SK_MAX - 1);
 function skSync() { if (!G.save) return; const S = SKS(); for (const k in SKDEF) SKM[k] = (S[k].l - 1) / (SK_MAX - 1); }
 function skGain(k, n) { if (!G.save || !SKDEF[k] || !(n > 0) || (typeof Net !== 'undefined' && Net.room && G.player && G.player.dead)) return; const s = SKS()[k]; if (s.l >= SK_MAX) return; s.x += n;
   while (s.l < SK_MAX && s.x >= skNeed(s.l)) { s.x -= skNeed(s.l); s.l++; skSync(); const D = SKDEF[k]; msg(D[0] + ' ' + D[1] + ' level ' + s.l + (s.l === SK_MAX ? ' — MAXED!' : ''), '#ffd23f'); Snd.play('mission'); G.skFlash = { k, t: G.t }; }
@@ -13552,6 +13412,12 @@ const COLSW = { project: 1, decor: 1, yard: 1, phone: P => P.tab === 'shop' || P
     host.insertBefore(bar, cols[0]); } catch (e) { console.error(e); } return r; }; }
 
 // ================= MULTIPLAYER (room capability) =================
+// Menus (main, pause, settings, how to play), chat, startGame, the frame loop and boot().
+// Net: online rooms through the Claude-hosted page's `room` capability (only available there). Each client is
+// authoritative for its own player and sends presence; see zz_share.js for the shared city on top of that.
+// boot() runs at the end of this file: it builds tile pictures, generates the city and shows the main menu.
+// Files loaded after this one run their top-level code after the world exists but before the first frame.
+// frame0 catches errors: if something keeps crashing every frame it pulls you out of the room you're in.
 const Net = {
   api: null, avail: null, room: null, code: null, me: null, name: store.get('gl_name', 'Player' + rint(10, 99)), col: store.get('gl_col', 0),
   peers: new Map(), ring: [], seq: 0, sendT: 0, lobbyPeers: [], feed: [], connected: false, chatBtn: null, boardBtn: null, joining: false,
@@ -13597,6 +13463,11 @@ const Net = {
     while (this.ring.length > 14 || (this.ring.length && now - this.ring[0].t > 1800)) this.ring.shift();
   },
   myScene() { return G.scene ? G.scene.b.id : -1; },
+  // Sends our state 15 times a second as "presence": { s: snapshot, ev: recent events }.
+  // s has our name, colour, position, heading, health, weapon, look, the car we're in (type, colour, velocity, mods),
+  // the time of day and farm state. ev is a ring of one-off events from the last 1.8 s (shots, hits, chat, kills...),
+  // each with a sequence number so receivers handle every event once even though presence repeats it.
+  // netXtra (zz_world.js) and zz_share.js add more fields. Remote players are drawn interpolated between snapshots.
   update(dt) {
     if (!this.room || G.mode !== 'play') return;
     this.sendT -= dt;
@@ -13737,6 +13608,8 @@ function mainMenu() {
   );
   menuBox.append(h('div', { class: 'small', html: 'Steal cars, take jobs from ringing payphones, walk into any door, and talk to anyone. <span class="kbd">Phone</span> touch controls · <span class="kbd">Desktop</span> WASD + mouse' }));
 }
+// A brand-new save. Everything else in a save is added by the system that needs it the first time it's used
+// (G.save.life, G.save.ride, G.save.sk for skills, G.save.dev for devices, ...), so old saves keep loading.
 function defaultSave() { return { cash: 500, bank: 0 }; }
 function mpMenu() {
   menuBox.innerHTML = '';
@@ -13825,7 +13698,7 @@ function howTo() {
 <b>Touch</b><br>• Left side: drag anywhere to move. Push all the way to run.<br>• <b>Fire</b> (big red button): tap to shoot where you face, or drag it to aim. Aim assist locks onto nearby targets.<br>• <b>USE</b> pops up near people, doors and objects — talk, shop, enter buildings, rob registers, read papers, play arcades…<br>• <b>GET IN</b> appears near cars. Jack anything, even with someone inside.<br>• In a car: push the stick toward where you want to go. <b>DRIFT</b> = handbrake, <b>BRAKE</b> = brake/reverse. Fire shoots forward.<br><br>
 <b>Keyboard</b><br><span class="kbd">WASD</span> move/drive · <span class="kbd">Mouse</span> aim · <span class="kbd">Click</span>/<span class="kbd">J</span> shoot · <span class="kbd">F</span> car · <span class="kbd">E</span> use · <span class="kbd">Space</span> handbrake · <span class="kbd">Shift</span> run · <span class="kbd">Q</span> weapon · <span class="kbd">R</span> radio · <span class="kbd">H</span> horn/siren · <span class="kbd">N</span> nitrous · <span class="kbd">I</span> backpack · <span class="kbd">V</span> reload · <span class="kbd">M</span> map · <span class="kbd">T</span> chat · <span class="kbd">1-9</span> pick dialog option · <span class="kbd">Z</span> sneak · <span class="kbd">K</span> takedown · <span class="kbd">U</span> hack · <span class="kbd">X</span> surrender<br><br>
 <b>Action buttons</b> (the row next to the stick)<br>• <b>SNEAK</b>: move slowly and quietly; people notice you from much closer. Get behind someone while sneaking and <b>TAKEDOWN</b> knocks them out.<br>• <b>HACK</b>: everything hackable nearby lights up — tap a person, car, streetlight, traffic light, hydrant or ATM and it happens. Each hack uses a charge; charges refill on their own.<br>• <b>BRIBE</b> and <b>SURRENDER</b> appear when a cop is close while you're wanted.<br><br>
-<b>The city</b><br>• Ringing <b>payphones</b> offer jobs: deliveries, car thefts, hits, taxi fares, demolition. Gang members offer turf-war work.<br>• Crimes earn <b>wanted stars</b> when a cop sees them, or when a witness finishes phoning it in (the ☎ countdown — stop them first). Break line of sight, hide indoors, use a <b>Respray</b> garage, bribe a cop, or surrender for a smaller fine.<br>• Getting wasted costs a hospital bill (about a tenth of the cash on you) and getting busted costs a fine and any drugs on you; you keep your guns. Money in the bank is safe — use an <b>ATM</b> or bank teller.<br>• The game saves itself as you play. Sleep in <b>Your Apartment</b> to heal and to wake up there next time. The stash there restocks armor.<br>• Every door is enterable: shops, diners, bars, a nightclub, strip clubs, offices, homes, warehouses, a bank (with a vault…).<br>• <b>Customs garages</b> (wrench icon): drive in to paint, add liveries, rims, spoilers, neon, and tune engine, turbo, nitrous, brakes, suspension and armor. Your modded car is saved as your ride.<br>• <b>Chop shops</b> (orange): sell stolen cars. Cars on the daily wanted list pay double.<br>• <b>Backpack</b> (bag button, top left): everything you find goes here — use food and medkits, drop things, or sell loot at <b>pawn shops</b>. Your <b>home stash</b> holds 5,000 units and every car has a <b>trunk</b> (stand behind it and tap USE).<br>• <b>Gun shops</b> have a workbench: suppressors, mags, sights, ammo types and finishes. Guns now have magazines and reload.<br>• <b>Out of town</b>: drive west or south for farms, forests, lakes (fishing!), a quarry, the beach, Dusty Creek and the Road Reapers' trailer park. Five gangs each hold turf; work for them or cross them and your standing changes.<br>• <b>Street dealers</b> (green dots): buy low, sell high. Prices differ by district and change daily. Cops may search you, and you lose your product if busted or wasted.<br><br>
+<b>The city</b><br>• Ringing <b>payphones</b> (blue ☎ on the map) offer jobs: deliveries, stealing cars to order, hits, taxi fares, demolition, collections, getaway driving, wrecking a guarded car and chasing down a runner. Gang members offer turf-war work.<br>• Crimes earn <b>wanted stars</b> when a cop sees them, or when a witness finishes phoning it in (the ☎ countdown — stop them first). Break line of sight, hide indoors, use a <b>Respray</b> garage, bribe a cop, or surrender for a smaller fine.<br>• Getting wasted costs a hospital bill (about a tenth of the cash on you) and getting busted costs a fine and any drugs on you; you keep your guns. Money in the bank is safe — use an <b>ATM</b> or bank teller.<br>• The game saves itself as you play. Sleep in <b>Your Apartment</b> to heal and to wake up there next time. The stash there restocks armor.<br>• Every door is enterable: shops, diners, bars, a nightclub, strip clubs, offices, homes, warehouses, a bank (with a vault…).<br>• <b>Customs garages</b> (wrench icon): drive in to paint, add liveries, rims, spoilers, neon, and tune engine, turbo, nitrous, brakes, suspension and armor. Your modded car is saved as your ride.<br>• <b>Chop shops</b> (orange): sell stolen cars. Cars on the daily wanted list pay double.<br>• <b>Backpack</b> (bag button, top left): everything you find goes here — use food and medkits, drop things, or sell loot at <b>pawn shops</b>. Your <b>home stash</b> holds 5,000 units and every car has a <b>trunk</b> (stand behind it and tap USE).<br>• <b>Gun shops</b> have a workbench: suppressors, mags, sights, ammo types and finishes. Guns now have magazines and reload.<br>• <b>Out of town</b>: drive west or south for farms, forests, lakes (fishing!), a quarry, the beach, Dusty Creek and the Road Reapers' trailer park. Five gangs each hold turf; work for them or cross them and your standing changes.<br>• <b>Street dealers</b> (green dots): buy low, sell high. Prices differ by district and change daily. Cops may search you, and you lose your product if busted or wasted.<br><br>
 <b>Multiplayer</b><br>Online: create a room and share the 4-letter code. <b>LAN</b> (Android app or the downloaded file): one phone hosts, and friends on the same Wi-Fi join by its address — or just open that address in a browser. Everyone shares one city: the same traffic, people, cops, time and weather. You can host one of your own saves as the world — guests keep their own money and property there, and get them back whenever they return. Tap the room tag under your weapon to see the scoreboard.` }));
   menuBox.append(btn('Back', () => showMenu(G.inGame ? pauseMenu : mainMenu), 'alt'));
 }
@@ -13867,6 +13740,8 @@ function attract(dt) {
   updateFx(dt);
 }
 let lastT = performance.now();
+// One frame: input -> update(dt) -> render(). frame() in zi_perf.js calls this, capped at 60 fps.
+// Time slows to 30% for a moment after you die. Errors are caught so one bad frame doesn't stop the game.
 function frame0(t) {
   let dt = Math.min(.05, (t - lastT) / 1000); lastT = t; const rdt = dt;
   if (G.mode === 'play' && G.player && G.player.dead && G.t - (G.deathT || -9) < .9) dt *= .3;
@@ -13885,6 +13760,8 @@ function frame0(t) {
 }
 document.addEventListener('pointerdown', () => Snd.init(), true);
 document.addEventListener('keydown', () => Snd.init(), true);
+// Runs once, at the end of this file. Builds every tile and wall picture, generates the city, loads the save
+// slot, creates the player and shows the main menu. The game itself starts in startGame() when you press Play.
 function boot() {
   buildTiles(); buildTiles2(); buildWalls(); buildTreeSprites(); buildDetails(); GARAGETEX = garageTex(); genCity(); buildMinimap(); resize();
   G.save = loadSlot(G.slot) || defaultSave();

@@ -2,7 +2,7 @@
 
 A top-down open-world crime game for phones and the browser, in the spirit of the first GTA games. The whole thing is one HTML file you can open anywhere, and there's an Android app with LAN multiplayer.
 
-**Play it:** https://lionblaze55.github.io/gridlock/ · **Android:** [Gridlock-SanVarro.apk](android/apk/Gridlock-SanVarro.apk) · **What's new:** [CHANGELOG.md](CHANGELOG.md)
+**Play it:** https://lionblaze55.github.io/gridlock/ · **Android:** [Gridlock-SanVarro.apk](android/apk/Gridlock-SanVarro.apk) · **Wiki:** [player guide and developer docs](wiki/Home.md) · **What's new:** [CHANGELOG.md](CHANGELOG.md)
 
 ## Playing
 
@@ -19,15 +19,21 @@ On Android, install the APK from `android/apk/`. The first time, Android will as
 - **Ways to make money:** payphone jobs, small favours for people on the street, gang work, heists, businesses, farms and property.
 - **Weapons**, including a workshop for customising guns.
 
-## How the code is laid out
+## Working on the code
 
-The game is plain JavaScript in `src/`, with no engine and no dependencies. `tools/build.py` joins the files into `gridlock.html`:
+The game is plain JavaScript in `src/`, with no engine and no dependencies. `tools/dev.py` has the everyday commands:
 
 ```
-python3 tools/build.py
+python3 tools/dev.py build          # join src/*.js into gridlock.html
+python3 tools/dev.py lint           # build, then check for duplicate functions, broken wraps and build-list mistakes
+python3 tools/dev.py who update     # where a function is declared and every file that wraps it, in load order
+python3 tools/dev.py serve          # open the game on your phone over Wi-Fi
+python3 tools/dev.py test           # browser regression tests (needs Playwright)
+python3 tools/dev.py site --serve   # build the website (landing page, game, wiki) and preview it
+python3 tools/dev.py release 2.xx   # version bump, copies, APK, project zip
 ```
 
-Files load in the order listed in `tools/build.py`, and later files change earlier ones. The usual pattern is to keep the original function and wrap it in a later file, so a new feature lives in its own file instead of being spread through old code.
+Files load in the order listed in `tools/build.py`, and later files change earlier ones by wrapping their functions, so a new feature lives in its own file instead of being spread through old code. Start with [Architecture](wiki/dev/Architecture.md) and [Conventions](wiki/dev/Conventions.md) in the wiki, and see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Android
 
@@ -45,18 +51,13 @@ The app can host a LAN game: friends on the same Wi-Fi join from the app or by o
 
 ### Website
 
-The site at https://lionblaze55.github.io/gridlock/ is served from the `docs/` folder. `docs/play/index.html` is a copy of `gridlock.html`, so the browser version on the site is always the latest release.
+The site at https://lionblaze55.github.io/gridlock/ is built by GitHub Actions on every push (`.github/workflows/pages.yml`): the landing page from `docs/`, the game at `/play` straight from the source, and the wiki from `wiki/*.md`. Nothing generated is committed. To preview it locally, run `python3 tools/dev.py site --serve`. One-time setup: Settings → Pages → Source → **GitHub Actions**.
 
 ## Tests
 
-`tests/` has the Playwright scripts used during development. Each `.js` file runs inside the game page:
+`tests/` has about 175 browser tests. Each `.js` file runs inside the game page. `python3 tools/dev.py test` runs them all and reports only new failures against `tests/baseline.json`. To run single tests, use `python3 tests/run.py tests/smoke.js`. Set `CHROME=/path/to/chrome` to use an installed browser, or `HTML=/path/to/gridlock.html` to test another build. [Developer tools](wiki/dev/Tools.md) in the wiki covers the HUD audit, the long bot playthroughs and the benchmarks too.
 
-```
-pip install playwright && playwright install chromium
-python3 tests/run.py tests/smoke.js
-```
-
-Set `CHROME=/path/to/chrome` to use a particular browser, or `HTML=/path/to/gridlock.html` to test another build. Some of the older scripts in `tools/test*.py` still have paths from the original development machine in them.
+Every push runs `.github/workflows/check.yml`: build, lint, and a few smoke tests. Old one-off scripts from early development are in `tools/legacy/`.
 
 ## License
 

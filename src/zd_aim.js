@@ -1,4 +1,5 @@
 // ================= TARGETING: one sticky lock shared by the reticle and the gun =================
+// Auto-aim: one target lock (LK) used by both the on-screen reticle and the gun, so what you see is what you hit.
 const LK = { t: null, at: 0 };
 const aimOrigin = () => { const p = G.player; return p.car ? [p.car.x, p.car.y] : [p.x, p.y]; };
 function tgtAlive(t) { if (!t || t.dead) return false; if (t instanceof Car) return G.cars.includes(t) && !t.dead; if (t.isRemoteTarget) return Net.remoteTargets().includes(t); if (t.isAnimal) return G.animals.includes(t); return (G.scene ? G.scene.peds : G.peds).includes(t); }
@@ -42,4 +43,3 @@ function lockAngle(t, a) { if (!t) return a; const [ox, oy] = aimOrigin(); G.aim
 function aimAt(a, range, mode) { const gap = G.t - (LK.lastCall || -9); LK.lastCall = G.t; if (gap < .25) LK.fireT = G.t; else LK.fireT = G.t - gap;  let t = pickTarget(a, range, mode); if (!LK.hard) { const lf = lineOfFire(t, a, range); if (lf !== t) { LK.t = lf; LK.hard = 1; LK.shot = G.t; LK.seen = G.t; G.aimTarget = lf; G.aimLockT = G.t; return a; } } if (t) { if (LK.t !== t) LK.seen = G.t; LK.t = t; LK.hard = 1; LK.shot = G.t; } return lockAngle(t, a); } // shoot where you're pointing
 function autoAim(a, range) { return aimAt(a, range, G.player.car ? 'car' : 'face'); }
 function aimMagnet(a, range) { return aimAt(a, range, 'drag'); }
-function autoAimT(a, range, cone) { return pickTarget(a, range, cone <= .25 ? 'drag' : G.player.car ? 'car' : 'face'); }

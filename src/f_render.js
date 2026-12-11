@@ -1,4 +1,10 @@
 // ================= RENDERING =================
+// Drawing. render() runs once per frame after update(): the city (renderCity) or a room (renderInterior),
+// then overlays, the HUD and the touch controls. Screen space is CSS pixels (VW x VH); the canvas is DPR
+// times bigger. worldXform(z) switches to world units around the camera.
+// City layer order: ground (cached in chunks) -> decals -> shadows -> props -> cars and people -> buildings
+// (drawn as fake 3D: walls lean away from the camera by height) -> fx -> lighting at night -> weather.
+// People and cars are drawn from cached sprites where possible (pedSpr, carSprite) to keep phones fast.
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 let VW = 800, VH = 450, DPR = 1;
 function resize() {
@@ -15,6 +21,8 @@ const DOORICON = { pawn: '💍', strip: '💃', gunshop: '🔫', diner: '🍔', 
 function worldXform(z) { const c = G.cam; const sx = G.shk[0], sy = G.shk[1]; ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (VW / 2 - c.x * z + sx), DPR * (VH / 2 - c.y * z + sy)); }
 function toScreen(x, y) { const c = G.cam; return [(x - c.x) * c.z + VW / 2, (y - c.y) * c.z + VH / 2]; }
 
+// Draws one frame. Everything after setTransform(DPR, ...) is in CSS pixels; worldXform() switches to world
+// units around the camera. Later files wrap renderHUD / renderControls / drawPed etc. rather than this function.
 function render() {
   G.shk = [(Math.random() - .5) * G.cam.shake, (Math.random() - .5) * G.cam.shake];
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -49,6 +57,10 @@ function grRender(e, cx, cy, wf, hi) {
   for (let ty = cy * GCH; ty <= cy * GCH + GCH; ty++) for (let tx = cx * GCH; tx <= cx * GCH + GCH; tx++) { if (!grIn(tx, ty)) continue; if (grPaint(g, tx, ty, wf, hi, (tx - cx * GCH) * T * s, (ty - cy * GCH) * T * s, s) === TILE.WATER) water = 1; }
   e.water = water; e.c[water ? wf : 0] = c; GC.bytes += px * px * 4; e.bytes += px * px * 4; return c;
 }
+// Draws the ground for the visible tile range. Chunks are kept per zoom bucket (GB) so zooming doesn't blur
+// them; a missing chunk is drawn from another bucket or tile by tile until it has been made (at most 3 new
+// chunks a frame, so driving into new areas never stutters). One visible chunk per frame is re-checked against
+// the tile map (grSum) in case the ground changed. Memory is capped (28 MB on high quality, 14 MB otherwise).
 function groundDraw(tx0, ty0, tx1, ty1, wf, hi) {
   if (GC.W !== W || GC.hi !== hi) { GC.map.clear(); GC.bytes = 0; GC.W = W; GC.hi = hi; }
   const fr = ++GC.fr, want = DPR * G.cam.z; let bi = 0; while (bi < GB.length - 1 && GB[bi] < want * .98) bi++;
@@ -205,7 +217,6 @@ function drawProp(p) {
   }
   ctx.restore();
 }
-const HAIRSTY = 6;
 // ---- people: the upper body (torso, head, hair, hats, gear) is painted once per look into small sprites ----
 // limbs stay live because they animate; everything else is one or two drawImage calls per person
 const PSPR = new Map(); let PSS = 4;
@@ -219,6 +230,9 @@ function pedLook(p) {
   const pat = civ ? h % 7 : 0, acc = civ ? (h >> 3) % 9 : 0, beard = civ && (h >> 7) % 5 === 0 && !p.hat ? 1 : 0;
   return { k: base + '|' + (p.jk || '') + '|' + (p.hat | 0) + (p.hatCol || '') + '|' + (p.hood ? 1 : 0) + (p.shades ? 1 : 0) + (p.role === 'cop' ? 'c' : '') + (p.swat ? 's' : '') + '|' + pat + acc + beard, pat, acc, beard, h };
 }
+// Returns the cached {t: torso, h: head} sprites for a person's look, making them the first time.
+// The look key covers everything visible (clothes, skin, hair, hat, gear, role); p._lkSrc lets us skip
+// rebuilding the key when nothing changed. The cache holds 220 looks and drops the oldest.
 function pedSpr(p) {
   if (p._lk && p._lkSrc === p.shirt + p.jk + p.skin + p.hair + p.hs + p.hat + p.hatCol + p.hood + p.shades + p.role + p.swat) { const e = PSPR.get(p._lk); if (e) return e; }
   const L = pedLook(p); p._lk = L.k; p._lkSrc = p.shirt + p.jk + p.skin + p.hair + p.hs + p.hat + p.hatCol + p.hood + p.shades + p.role + p.swat;
@@ -631,24 +645,7 @@ function drawMinimap0(sc) {
   ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(G.player.a); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(7 * sc, 0); ctx.lineTo(-5 * sc, -5 * sc); ctx.lineTo(-2 * sc, 0); ctx.lineTo(-5 * sc, 5 * sc); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
 }
-function drawFullMap() {
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillRect(0, 0, VW, VH);
-  const S = Math.min(VW - 20, VH - 60) / N, ox = (VW - N * S) / 2, oy = 40;
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(MINI, ox, oy, N * S, N * S);
-  txt('SAN VARRO', VW / 2, 20, 18, '#f2c230', 'center');
-  const dot = (x, y, c, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ox + x / T * S, oy + y / T * S, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); };
-  for (const b of W.buildings) if (b.door && DOORCOL[b.type]) dot(b.door.x, b.door.y, DOORCOL[b.type], 4);
-  for (const z of W.sprays) dot((z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, z.kind === 'chop' ? '#ff7a30' : '#f2c230', 5);
-  for (const d of W.dealerSpots) dot(d.x, d.y, '#66bb6a', 3);
-  for (const ph of W.phones) dot(ph.x, ph.y, '#5dade2', 3);
-  Net.drawMini((x, y, c, r) => dot(x, y, c, r * 1.5));
-  if (G.mission && G.mission.target) dot(G.mission.target.x, G.mission.target.y, '#f2c230', 7);
-  const p = G.scene ? G.outPos : (pCar() || G.player); dot(p.x, p.y, '#fff', 6);
-  for (const [bi, bj] of [[7, 3], [11, 3], [4, 0], [5, 6], [7, 7], [9, 6], [9, 0], [2, 4], [1, 2], [0, 0], [5, 9], [6, 11], [1, 5], [3, 8], [3, 1], [2, 0], [10, 9]]) { const d = DISTRICTS[districtFor(bi, bj)]; ctx.font = `bold ${Math.max(9, S * 3)}px Bungee, sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.textAlign = 'center'; ctx.fillText(d.name, ox + (bi * RSP + 10) * S, oy + (bj * RSP + 10) * S); }
-  const leg = [['#c0392b', 'Guns'], ['#e67e22', 'Food'], ['#27ae60', 'Store'], ['#ecf0f1', 'Hospital'], ['#2c5aa0', 'Police'], ['#16a085', 'Bank'], ['#f2c230', 'Home / Customs'], ['#ff7a30', 'Chop shop'], ['#66bb6a', 'Dealer'], ['#5dade2', 'Payphone (jobs)'], ['#8e44ad', 'Bar'], ['#ff00cc', 'Club'], ['#ff2bd6', 'Strip club'], ['#d4a017', 'Pawn shop']];
-  ctx.font = '600 11px Rubik, sans-serif'; ctx.textAlign = 'left'; leg.forEach(([c, n], i) => { const x = 8, y = oy + 8 + i * 16; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 5, y, 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(n, x + 13, y + 1); });
-  txt('Tap anywhere to close', VW / 2, VH - 10, 11, '#aaa', 'center');
-}
+/* drawFullMap(): replaced by the version in o_map.js (only the last declaration of a function is used) */
 function renderControls() {
   if (Input.kbd) return;
   const L = Input.layout(); const p = G.player;

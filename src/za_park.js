@@ -1,4 +1,5 @@
 // ================= PARK LIFE: dog walkers, cyclists and skateboarders (busiest in the parks) =================
+// Ambient people with something to do: dog walkers, cyclists and skateboarders, mostly in parks.
 const BIKECOL = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#212121', '#ff7043', '#00acc1'], DECKCOL = ['#ff5722', '#3949ab', '#212121', '#00897b', '#f06292', '#ffb300'];
 const parkBase = d => { const b = DISTRICTS[d] && (DISTRICTS[d].as || d); return b === 'park'; };
 function parkBlocksNear(x, y, r) { return W.blocks.filter(b => parkBase(b.d) && dist2((b.bx + 6) * T, (b.by + 6) * T, x, y) < r * r); }

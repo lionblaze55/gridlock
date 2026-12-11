@@ -1,7 +1,8 @@
 // ================= MAP ICONS · STREET GIGS · CHASERS FOLLOW YOU INDOORS =================
+// Map and minimap icons (cached badge sprites; drawPoiIcons keeps them from overlapping), street gigs from
+// people you pass, and cops or gangsters who follow you into buildings.
 // ---------- icon badges (cached) ----------
 const ICS = new Map();
-const lum = c => { const h = c.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, x => x + x) : h, 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) / 255; };
 function iconSpr(ic, col, px) {
   px = Math.max(7, Math.round(px)); const k = ic + px; let c = ICS.get(k); if (c) return c;
   const S = 3, w = (px + 4) * S, m = w / 2, o = Math.max(1.6, px * .13) * S; c = mkCanvas(w, w); const g = c.getContext('2d');

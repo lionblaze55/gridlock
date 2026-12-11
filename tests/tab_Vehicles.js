@@ -1,0 +1,1 @@
+(async()=>{ if(!Panel.mode) Panel.open('phone',{}); const b=[...document.querySelectorAll('#panel .ptabs button')].find(b=>b.textContent==='Vehicles'); b&&b.click(); await new Promise(r=>setTimeout(r,120)); document.querySelectorAll('#panel .pcol').forEach(c=>c.scrollTop=0); return document.querySelector('#panel .pbody').innerText.replace(/\n+/g,' | ').slice(0,900);})()

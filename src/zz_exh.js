@@ -1,4 +1,5 @@
 // ================= EXHAUST VOICES: stock is muffled, sport burbles, a straight pipe is raw & crackly, a race system screams and backfires =================
+// Exhaust sound profiles per exhaust part (EXHP).
 const EXHP = [
   // muf: muffler (main engine lowpass ×) · rum: low rumble gain · rumLP: rumble tone · rasp: high-rev rasp amount · rf: rasp harmonic · drv: distortion · crk: off-throttle crackle per second · spit: on-throttle spits at high revs · big: share of big bangs
   { muf: .55, rum: .5, rumLP: 170, rasp: 0, rf: 2, drv: 1, crk: 0, spit: 0, big: 0, rough: 0 },

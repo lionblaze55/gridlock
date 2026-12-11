@@ -1,4 +1,6 @@
 // ================= WORLD EXTRAS: new districts' shops, piers & boats, Fort Varro, biker clubhouses, real estate =================
+// Extra world content placed after the city is generated: piers and boats, Fort Varro, biker clubhouses,
+// shops in the newer districts, and worldTick for things that happen around the map.
 
 const xtKey = (tx, ty) => (ty + 64) * 8192 + tx + 64;
 function boatSolid(tx, ty) { if (tx < -2 || ty < -2 || tx >= N + OCE || ty >= N + OCS) return 1; return tileAt(tx, ty) !== TILE.WATER ? 1 : 0; }

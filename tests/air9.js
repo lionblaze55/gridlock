@@ -1,0 +1,4 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, A=W.airport, o={crash:0,fr:[]}; G.cash=9e6; p.x=A.office.x; p.y=A.office.y+90; await w(500);
+for(let round=0;round<4;round++){ airGet(AIRT[round%5],1); await w(200); const c=pCar(); if(c.d.air==='plane'){c.x=A.rwX0+200;c.y=A.rwY;c.a=0; Input.stick={active:true,ox:90,oy:300,dx:1,dy:0};} Input.held.up=true; await w(5000); Input.held.up=false;
+ let f0=G.frame||0, t0=performance.now(); for(let k=0;k<8;k++){ const a=Math.random()*6.28; Input.stick={active:true,ox:90,oy:300,dx:Math.cos(a),dy:Math.sin(a)}; Input.held.up=Math.random()<.3; Input.held.down=Math.random()<.2; await w(1500);} Input.held.up=Input.held.down=false; Input.stick={active:false};
+ o.fr.push(Math.round(c.alt*100)); if(c.dead) o.crash++; else exitCar(); await w(2500); p.hp=100; p.x=A.office.x; p.y=A.office.y+90; await w(300);} return o;})()

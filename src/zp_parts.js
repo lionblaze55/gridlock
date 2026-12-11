@@ -1,22 +1,12 @@
 // ================= HOME WORKSHOP: fit or pull parts yourself in your garage — only parts you own =================
+// The home workshop: fit and remove car parts you own, in your own garage.
 const PARTS = () => G.save.parts || (G.save.parts = {});
 const pkey = (k, v) => k + ':' + v, partN = (k, v, c) => { const o = (c ? modOpts(k, c) : MODOPTS[k].o)[v]; return MODOPTS[k].n + ' — ' + (o ? o[0] : '?'); };
 function partAdd(k, v, n) { if (!v) return; const P = PARTS(), id = pkey(k, v); P[id] = (P[id] | 0) + (n || 1); }
 function partUse(k, v) { const P = PARTS(), id = pkey(k, v); if (!(P[id] > 0)) return false; if (!--P[id]) delete P[id]; return true; }
 const PART_EXCL = new Set(['swp', 'p', 's']);
 function carKeys(c) { const out = []; for (const [t] of garTabs(c)) { if (t === 'style') out.push('liv', 'rim'); if (t === 'body') out.push('sp', 'hd', 'sk'); if (t === 'lights') out.push('hl', 'neon', 'tint'); if (t === 'perf') out.push(...perfKeys(c)); if (t === 'moto') out.push(...MOTOK); } return out.filter(k => MODOPTS[k] && !PART_EXCL.has(k)); }
-function fitPart(c, k, v) { if (!partUse(k, v)) return; const old = (c.mods || {})[k] | 0; if (old) partAdd(k, old); c.mods = Object.assign({}, c.mods || {}); c.mods[k] = v; if (k === 'nos') { c.nos = v === 2 ? 5 : 3; } applyMods(c); Snd.play('ratchet'); if (c.isRide) G.save.ride = { type: c.type, mods: c.mods, legit: c.legit ? 1 : 0 }; doSave(true); }
-function pullPart(c, k) { const old = (c.mods || {})[k] | 0; if (!old) return; c.mods = Object.assign({}, c.mods); c.mods[k] = 0; partAdd(k, old); applyMods(c); Snd.play('ratchet'); if (c.isRide) G.save.ride = { type: c.type, mods: c.mods, legit: c.legit ? 1 : 0 }; doSave(true); }
-function workshopTab(H, g) {
-  const c = padCar(g); if (!c) { H.empty(H.col('Workshop'), 'Park a car you own on the GARAGE pad (or right next to it) to work on it here.'); return; }
-  const keys = carKeys(c), m = c.mods || {}, P = PARTS();
-  const c1 = H.col('On the ' + c.d.name); const r0 = H.row(c1, '', c.d.name, 'Pull a part and it goes to your parts shelf', []); r0.querySelector('.pe').appendChild(carThumb(c.type, c.color, m));
-  for (const k of keys) { const v = m[k] | 0, o = modOpts(k, c); H.row(c1, v ? '🔩' : '·', MODOPTS[k].n, v ? o[v][0] : 'Stock', v ? [H.btn('Pull off', () => pullPart(c, k))] : []); }
-  const c2 = H.col('Parts shelf'); const ids = Object.keys(P).filter(id => P[id] > 0);
-  if (!ids.length) H.empty(c2, 'No spare parts. Buy them online (Phone › Shop), choose "Buy for my garage" at a mod shop, or pull them off a car.');
-  ids.sort().forEach(id => { const [k, vs] = id.split(':'), v = +vs; if (!MODOPTS[k]) return; const fits = keys.includes(k) && v < modOpts(k, c).length, cur = (m[k] | 0) === v; H.row(c2, '📦', partN(k, v, fits ? c : null) + (P[id] > 1 ? ' ×' + P[id] : ''), !fits ? 'Doesn\'t fit a ' + c.d.name : cur ? 'Already fitted' : (m[k] | 0) ? 'Swaps out ' + modOpts(k, c)[m[k]][0] : 'Bolt it on', [H.btn('Fit', () => fitPart(c, k, v), 'y', !fits || cur)]); });
-  c2.appendChild(barsEl(statBars(c)));
-}
+/* workshopTab(): replaced by the version in zp_parts.js (only the last declaration of a function is used) */
 // home garage panel gets tabs: Park | Workshop
 const hgPark = PMODES.hgarage;
 PMODES.hgarage = function (H) { const tab = this.tab || (this.tab = 'park'); H.tabBtn('park', 'Store / take out'); H.tabBtn('work', '🔧 Workshop'); if (tab === 'work') { H.title.textContent = '🔧 Workshop'; return workshopTab(H, this.opt.g); } return hgPark.call(this, H); };

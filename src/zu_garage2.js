@@ -1,4 +1,6 @@
 // ================= ONE GARAGE SCREEN: store / take out, pull & fit ANY component (engine, gearbox, wheels, panels…, mods), half-built cars, $200 scrap =================
+// One garage screen for everything: store and take out cars, remove or fit any component, half-built cars,
+// and scrapping for $200.
 const MECH = ['gearbox', 'wheelset', 'exhaustp', 'panels', 'wiring', 'seats'], MECHW = { gearbox: 2, wheelset: 1, exhaustp: .5, panels: 1, wiring: 1, seats: .5 }, ENGW = 4, DRIVE_NEEDS = ['gearbox', 'wheelset'];
 const missOf = o => o.missing || (o.missing = {});
 const reqOf = type => { const r = Object.assign({}, buildReq(type)); return r; };

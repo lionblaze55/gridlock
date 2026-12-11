@@ -10,3 +10,6 @@ android/GridlockSanVarro/local.properties
 *.keystore
 __pycache__/
 *.png.tmp
+_site/
+docs/play/
+docs/wiki/

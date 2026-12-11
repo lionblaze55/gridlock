@@ -22,7 +22,7 @@ async def one(b, f, sem, out):
 async def main():
     files=sys.argv[1:]
     async with async_playwright() as p:
-        b = await p.chromium.launch(); sem=asyncio.Semaphore(int(os.environ.get('PAR','5'))); out=[]
+        b = await p.chromium.launch(**({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {})); sem=asyncio.Semaphore(int(os.environ.get('PAR','5'))); out=[]
         await asyncio.gather(*[one(b,f,sem,out) for f in files])
         await b.close()
     json.dump(out, open(os.environ.get('OUT','results.json'),'w'), indent=1)

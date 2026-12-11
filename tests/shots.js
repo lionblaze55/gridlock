@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); Panel.open('phone',{}); await w(100); const tabs=[...document.querySelectorAll('#panel .ptabs button')].map(b=>b.textContent); const home=document.querySelector('#panel .pbody').innerText.slice(0,1500); return {tabs, home};})()

@@ -1,3 +1,7 @@
+// ================= DRIVERS WANT THEIR CARS BACK · THE UPDATE CHAIN ENDS HERE =================
+// Drivers you pulled out, threw from a crash or whose alarm you set off come back for their car, and drive off
+// when hurt or once you give up. This file also declares `update`, the top of the update0 <- updateK <- updateZ
+// chain; every later `update = function` wraps this one.
 // ---------- drivers want their cars back: carjacked / crash-ejected / alarm owners return to their car and drive off when hurt or once you give up ----------
 function tagOwner(q, c, hurtOnly) {
   if (!q || q.dead || !c || c.dead || c.d.boat || q.role === 'cop' || q.role === 'swat' || c.missionCar) return;

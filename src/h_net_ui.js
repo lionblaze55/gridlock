@@ -1,4 +1,10 @@
 // ================= MULTIPLAYER (room capability) =================
+// Menus (main, pause, settings, how to play), chat, startGame, the frame loop and boot().
+// Net: online rooms through the Claude-hosted page's `room` capability (only available there). Each client is
+// authoritative for its own player and sends presence; see zz_share.js for the shared city on top of that.
+// boot() runs at the end of this file: it builds tile pictures, generates the city and shows the main menu.
+// Files loaded after this one run their top-level code after the world exists but before the first frame.
+// frame0 catches errors: if something keeps crashing every frame it pulls you out of the room you're in.
 const Net = {
   api: null, avail: null, room: null, code: null, me: null, name: store.get('gl_name', 'Player' + rint(10, 99)), col: store.get('gl_col', 0),
   peers: new Map(), ring: [], seq: 0, sendT: 0, lobbyPeers: [], feed: [], connected: false, chatBtn: null, boardBtn: null, joining: false,
@@ -44,6 +50,11 @@ const Net = {
     while (this.ring.length > 14 || (this.ring.length && now - this.ring[0].t > 1800)) this.ring.shift();
   },
   myScene() { return G.scene ? G.scene.b.id : -1; },
+  // Sends our state 15 times a second as "presence": { s: snapshot, ev: recent events }.
+  // s has our name, colour, position, heading, health, weapon, look, the car we're in (type, colour, velocity, mods),
+  // the time of day and farm state. ev is a ring of one-off events from the last 1.8 s (shots, hits, chat, kills...),
+  // each with a sequence number so receivers handle every event once even though presence repeats it.
+  // netXtra (zz_world.js) and zz_share.js add more fields. Remote players are drawn interpolated between snapshots.
   update(dt) {
     if (!this.room || G.mode !== 'play') return;
     this.sendT -= dt;
@@ -184,6 +195,8 @@ function mainMenu() {
   );
   menuBox.append(h('div', { class: 'small', html: 'Steal cars, take jobs from ringing payphones, walk into any door, and talk to anyone. <span class="kbd">Phone</span> touch controls · <span class="kbd">Desktop</span> WASD + mouse' }));
 }
+// A brand-new save. Everything else in a save is added by the system that needs it the first time it's used
+// (G.save.life, G.save.ride, G.save.sk for skills, G.save.dev for devices, ...), so old saves keep loading.
 function defaultSave() { return { cash: 500, bank: 0 }; }
 function mpMenu() {
   menuBox.innerHTML = '';
@@ -272,7 +285,7 @@ function howTo() {
 <b>Touch</b><br>• Left side: drag anywhere to move. Push all the way to run.<br>• <b>Fire</b> (big red button): tap to shoot where you face, or drag it to aim. Aim assist locks onto nearby targets.<br>• <b>USE</b> pops up near people, doors and objects — talk, shop, enter buildings, rob registers, read papers, play arcades…<br>• <b>GET IN</b> appears near cars. Jack anything, even with someone inside.<br>• In a car: push the stick toward where you want to go. <b>DRIFT</b> = handbrake, <b>BRAKE</b> = brake/reverse. Fire shoots forward.<br><br>
 <b>Keyboard</b><br><span class="kbd">WASD</span> move/drive · <span class="kbd">Mouse</span> aim · <span class="kbd">Click</span>/<span class="kbd">J</span> shoot · <span class="kbd">F</span> car · <span class="kbd">E</span> use · <span class="kbd">Space</span> handbrake · <span class="kbd">Shift</span> run · <span class="kbd">Q</span> weapon · <span class="kbd">R</span> radio · <span class="kbd">H</span> horn/siren · <span class="kbd">N</span> nitrous · <span class="kbd">I</span> backpack · <span class="kbd">V</span> reload · <span class="kbd">M</span> map · <span class="kbd">T</span> chat · <span class="kbd">1-9</span> pick dialog option · <span class="kbd">Z</span> sneak · <span class="kbd">K</span> takedown · <span class="kbd">U</span> hack · <span class="kbd">X</span> surrender<br><br>
 <b>Action buttons</b> (the row next to the stick)<br>• <b>SNEAK</b>: move slowly and quietly; people notice you from much closer. Get behind someone while sneaking and <b>TAKEDOWN</b> knocks them out.<br>• <b>HACK</b>: everything hackable nearby lights up — tap a person, car, streetlight, traffic light, hydrant or ATM and it happens. Each hack uses a charge; charges refill on their own.<br>• <b>BRIBE</b> and <b>SURRENDER</b> appear when a cop is close while you're wanted.<br><br>
-<b>The city</b><br>• Ringing <b>payphones</b> offer jobs: deliveries, car thefts, hits, taxi fares, demolition. Gang members offer turf-war work.<br>• Crimes earn <b>wanted stars</b> when a cop sees them, or when a witness finishes phoning it in (the ☎ countdown — stop them first). Break line of sight, hide indoors, use a <b>Respray</b> garage, bribe a cop, or surrender for a smaller fine.<br>• Getting wasted costs a hospital bill (about a tenth of the cash on you) and getting busted costs a fine and any drugs on you; you keep your guns. Money in the bank is safe — use an <b>ATM</b> or bank teller.<br>• The game saves itself as you play. Sleep in <b>Your Apartment</b> to heal and to wake up there next time. The stash there restocks armor.<br>• Every door is enterable: shops, diners, bars, a nightclub, strip clubs, offices, homes, warehouses, a bank (with a vault…).<br>• <b>Customs garages</b> (wrench icon): drive in to paint, add liveries, rims, spoilers, neon, and tune engine, turbo, nitrous, brakes, suspension and armor. Your modded car is saved as your ride.<br>• <b>Chop shops</b> (orange): sell stolen cars. Cars on the daily wanted list pay double.<br>• <b>Backpack</b> (bag button, top left): everything you find goes here — use food and medkits, drop things, or sell loot at <b>pawn shops</b>. Your <b>home stash</b> holds 5,000 units and every car has a <b>trunk</b> (stand behind it and tap USE).<br>• <b>Gun shops</b> have a workbench: suppressors, mags, sights, ammo types and finishes. Guns now have magazines and reload.<br>• <b>Out of town</b>: drive west or south for farms, forests, lakes (fishing!), a quarry, the beach, Dusty Creek and the Road Reapers' trailer park. Five gangs each hold turf; work for them or cross them and your standing changes.<br>• <b>Street dealers</b> (green dots): buy low, sell high. Prices differ by district and change daily. Cops may search you, and you lose your product if busted or wasted.<br><br>
+<b>The city</b><br>• Ringing <b>payphones</b> (blue ☎ on the map) offer jobs: deliveries, stealing cars to order, hits, taxi fares, demolition, collections, getaway driving, wrecking a guarded car and chasing down a runner. Gang members offer turf-war work.<br>• Crimes earn <b>wanted stars</b> when a cop sees them, or when a witness finishes phoning it in (the ☎ countdown — stop them first). Break line of sight, hide indoors, use a <b>Respray</b> garage, bribe a cop, or surrender for a smaller fine.<br>• Getting wasted costs a hospital bill (about a tenth of the cash on you) and getting busted costs a fine and any drugs on you; you keep your guns. Money in the bank is safe — use an <b>ATM</b> or bank teller.<br>• The game saves itself as you play. Sleep in <b>Your Apartment</b> to heal and to wake up there next time. The stash there restocks armor.<br>• Every door is enterable: shops, diners, bars, a nightclub, strip clubs, offices, homes, warehouses, a bank (with a vault…).<br>• <b>Customs garages</b> (wrench icon): drive in to paint, add liveries, rims, spoilers, neon, and tune engine, turbo, nitrous, brakes, suspension and armor. Your modded car is saved as your ride.<br>• <b>Chop shops</b> (orange): sell stolen cars. Cars on the daily wanted list pay double.<br>• <b>Backpack</b> (bag button, top left): everything you find goes here — use food and medkits, drop things, or sell loot at <b>pawn shops</b>. Your <b>home stash</b> holds 5,000 units and every car has a <b>trunk</b> (stand behind it and tap USE).<br>• <b>Gun shops</b> have a workbench: suppressors, mags, sights, ammo types and finishes. Guns now have magazines and reload.<br>• <b>Out of town</b>: drive west or south for farms, forests, lakes (fishing!), a quarry, the beach, Dusty Creek and the Road Reapers' trailer park. Five gangs each hold turf; work for them or cross them and your standing changes.<br>• <b>Street dealers</b> (green dots): buy low, sell high. Prices differ by district and change daily. Cops may search you, and you lose your product if busted or wasted.<br><br>
 <b>Multiplayer</b><br>Online: create a room and share the 4-letter code. <b>LAN</b> (Android app or the downloaded file): one phone hosts, and friends on the same Wi-Fi join by its address — or just open that address in a browser. Everyone shares one city: the same traffic, people, cops, time and weather. You can host one of your own saves as the world — guests keep their own money and property there, and get them back whenever they return. Tap the room tag under your weapon to see the scoreboard.` }));
   menuBox.append(btn('Back', () => showMenu(G.inGame ? pauseMenu : mainMenu), 'alt'));
 }
@@ -314,6 +327,8 @@ function attract(dt) {
   updateFx(dt);
 }
 let lastT = performance.now();
+// One frame: input -> update(dt) -> render(). frame() in zi_perf.js calls this, capped at 60 fps.
+// Time slows to 30% for a moment after you die. Errors are caught so one bad frame doesn't stop the game.
 function frame0(t) {
   let dt = Math.min(.05, (t - lastT) / 1000); lastT = t; const rdt = dt;
   if (G.mode === 'play' && G.player && G.player.dead && G.t - (G.deathT || -9) < .9) dt *= .3;
@@ -332,6 +347,8 @@ function frame0(t) {
 }
 document.addEventListener('pointerdown', () => Snd.init(), true);
 document.addEventListener('keydown', () => Snd.init(), true);
+// Runs once, at the end of this file. Builds every tile and wall picture, generates the city, loads the save
+// slot, creates the player and shows the main menu. The game itself starts in startGame() when you press Play.
 function boot() {
   buildTiles(); buildTiles2(); buildWalls(); buildTreeSprites(); buildDetails(); GARAGETEX = garageTex(); genCity(); buildMinimap(); resize();
   G.save = loadSlot(G.slot) || defaultSave();

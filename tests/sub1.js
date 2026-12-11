@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const o={}; o.meet=W.meet&&[Math.floor((W.meet.x/64-4)/16),Math.floor((W.meet.y/64-4)/16)]; o.d=districtAt((11*16+10)*64,(12*16+10)*64); o.houses=W.buildings.filter(b=>!b.gone&&b.d==='suburbs3').length; G.tod=12; G.player.x=(9*16+18)*64; G.player.y=(12*16+12)*64; G.cam.z=.35; G.settings.zoom=.5; await w(2500); return o;})()

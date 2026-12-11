@@ -1,4 +1,5 @@
 // ================= MENU CLEAN-UP: one garage screen, one parts catalogue =================
+// Points every garage button at the one garage screen and tidies property slots.
 function openGarageAny() { const gs = homeGarages(); if (!gs.length) return toast('No garage here'); const p = G.scene ? G.outPos : G.player; let g = gs[0]; for (const h of gs) if (dist2(h.x, h.y, p.x, p.y) < dist2(g.x, g.y, p.x, p.y)) g = h; Panel.open('hgarage', { g }); }
 { const pj = PMODES.project; PMODES.project = function (H) { if (typeof migrateShells === 'function') migrateShells(); this.tab = 'order'; const r = pj.call(this, H); H.title.textContent = '🛒 Car parts & shells — delivered to your garage';
   const tabs = H.el.querySelector('.ptabs'); if (tabs) { tabs.innerHTML = ''; const mk = (t, f) => { const b = H.mk('button', '', t); b.onclick = () => { Snd.play('ui'); f(); }; tabs.appendChild(b); }; mk('🅿 Garage & workshop', openGarageAny); if (G.scene) mk('← Stash', () => Panel.open('store', { kind: 'home' })); mk('📱 Phone', () => Panel.open('phone', { tab: 'shop' })); }

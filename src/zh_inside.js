@@ -1,4 +1,6 @@
 // ================= INTERIORS III: rooms that look built, tables with stuff on them, people doing things — and bouncers =================
+// How rooms are built and drawn (walls, floors, surfaces with things on them), what people inside are doing,
+// and trouble indoors: bouncers and staff throw out whoever starts a fight.
 const WALLTH = {
   home: { cap: '#4e342e', face: '#d7ccc8', pat: 'stripe', pc: 'rgba(121,85,72,.18)' }, safehouse: { cap: '#3e2723', face: '#a1887f', pat: 'stripe', pc: 'rgba(0,0,0,.12)' },
   bar: { cap: '#2b1a12', face: '#8d4a3a', pat: 'brick' }, diner: { cap: '#37474f', face: '#eceff1', pat: 'tile', pc: '#e53935' }, office: { cap: '#37474f', face: '#cfd8dc', pat: 'panel' },
@@ -91,7 +93,6 @@ function insideLifeTick(dt) { const s = G.scene; if (!s || !s.peds) return; cons
   if (Math.random() < dt * 3) { const it = pick(s.items.filter(it => it.t === 'stove' || it.t === 'kcounter' || it.t === 'counter' && ty === 'diner')); if (it) spawnFx('smoke', (it.x + it.w * Math.random()) * T, (it.y + it.h * .4) * T); }
 }
 // ---------- start a fight inside and you get thrown out ----------
-const KEEPS = new Set(['home', 'safehouse', 'police', 'casino']);
 function troubleStart(s) { if (!s || s.trouble || canDecorate()) return; if (s.b.type === 'police' || s.b.type === 'mil') return; s.trouble = { t: G.t };
   const door = s.door; let ej = 0;
   for (const q of s.peds) { if (q.dead) continue; const tough = q.role === 'bouncer' || q.role === 'guard' || (q.role === 'clerk' && q.shop !== 'casino') || q.role === 'worker' && (s.b.type === 'warehouse' || s.b.type === 'bar') || q.role === 'boss' || (q.role === 'patron' && s.b.type === 'bar' && Math.random() < .35);

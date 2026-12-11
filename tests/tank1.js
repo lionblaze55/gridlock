@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; o.spots=W.parkSpots.filter(s=>s.mil).map(s=>s.type+'@'+Math.round(s.x/T)+','+Math.round(s.y/T)+(s.car?'*':'')); p.x=24*T; p.y=26*T; await w(2500); o.near=G.cars.filter(c=>dist2(c.x,c.y,p.x,p.y)<900*900).map(c=>c.type); o.tankType=!!CAR_TYPES.tank; return o;})()

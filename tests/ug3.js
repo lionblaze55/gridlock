@@ -1,0 +1,4 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; G.cash=0; G.bank=5000; const b=W.buildings.find(b=>b.type==='gunshop'&&b.door); p.x=b.door.x; p.y=b.door.y+40; await w(300); enterBuilding(b); await w(500); Panel.open('gunshop',{b}); await w(200);
+const tab=n=>{const t=[...document.querySelectorAll('#panel .ptabs button')].find(b=>b.textContent.includes(n)); t&&t.click();}; 
+tab('New'); await w(150); const t1=[...document.querySelectorAll('#panel .gtile')].find(t=>/Pistol/.test(t.textContent)); t1&&t1.click(); await w(100); o.newBtns=[...document.querySelectorAll('#panel .pb')].map(b=>b.textContent.slice(0,30)+(b.disabled?'(dis)':'')).slice(0,6);
+tab('Used'); await w(150); const t2=[...document.querySelectorAll('#panel .gtile')][0]; t2&&t2.click(); await w(100); o.usedBtns=[...document.querySelectorAll('#panel .pb')].map(b=>b.textContent.slice(0,40)+(b.disabled?'(dis)':'')).slice(0,6); return o;})()

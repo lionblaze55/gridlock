@@ -1,5 +1,4 @@
 // ================= DRAWN ICONS FOR GUN ATTACHMENTS (ids like "wm:muz:1") — everything you can own gets a real icon =================
-function wmName(s, v) { const o = WSLOTS[s] && WSLOTS[s].o[v]; return o ? o[0].split(' —')[0] : s; }
 function drawWmIcon(g, s, v) { const n = (WSLOTS[s] && WSLOTS[s].o[v] ? WSLOTS[s].o[v][0] : '').toLowerCase(), D = '#2b2f36', M = '#555c66', L = '#8a939e', R = (x, y, w, h, c, r) => { g.fillStyle = c; if (r) { rr(g, x, y, w, h, r); g.fill(); } else g.fillRect(x, y, w, h); };
   g.save(); icShadow(g, 1);
   if (/suppress/.test(n)) { R(10, 38, 76, 20, D, 9); R(12, 41, 72, 4, 'rgba(255,255,255,.18)'); for (let x = 22; x < 80; x += 12) R(x, 38, 2, 20, 'rgba(0,0,0,.35)'); R(80, 43, 8, 10, M, 2); }

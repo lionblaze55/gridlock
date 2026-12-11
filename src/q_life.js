@@ -1,4 +1,7 @@
 // ================= LIFE SIM: phone, bank, look, home decor, property, businesses, drug labs, day jobs =================
+// The life-sim side: G.save.life (LIFE()) holds the bank, your look, homes, decor and businesses.
+// Your appearance (LOOKDEF, applyLook, the clothes shop and salon), home decorating (DECOR, placeTap), buying
+// property (buyProperty), business income (lifeTick) and the phone buttons.
 const LIFE = () => G.save.life || (G.save.life = { own: {}, jobs: {}, earned: 0, look: null, decor: {} });
 const owned = b => !!(b && LIFE().own[b.id]);
 function payAny(n) { if (G.cash + G.bank < n) { Snd.play('bad'); toast("You can't afford that"); return false; } const c = Math.min(G.cash, n); G.cash -= c; G.bank -= n - c; Snd.play('cash'); return true; }

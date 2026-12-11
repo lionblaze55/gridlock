@@ -48,34 +48,13 @@ function gTile(H, grid, side, key, e, name, n, opt) { const P = Panel, t = H.mk(
   grid.appendChild(t); return t; }
 function gGrid(H, col, side) { const g = H.mk('div', 'ggrid'); g.dataset.side = side; col.appendChild(g); return g; }
 function gDetail(H, col, e, name, sub, btns) { const d = H.mk('div', 'gdet'); d.appendChild(H.mk('span', 'gde', e)); const t = H.mk('div', 'gdt'); t.appendChild(H.mk('b', '', name)); if (sub) t.appendChild(H.mk('small', '', sub)); d.appendChild(t); const bb = H.mk('div', 'pbs'); (btns || []).forEach(b => b && bb.appendChild(b)); d.appendChild(bb); col.insertBefore(d, col.children[1] || null); return d; }
-const gunTiles = ammo => { const o = {}; for (const id in ammo) if (ammo[id] > 0 && WI[id] !== undefined) o['gun:' + id] = ammo[id]; return o; };
 const playerGuns = () => { const o = {}, p = G.player; for (let i = 1; i < WEAPONS.length; i++) if (p.ammo[i] > 0) o['gun:' + WEAPONS[i].id] = p.ammo[i]; return o; };
 let gunIcon = id => Panel.icon(id, WI[id]);
 
 // ---------------- two-sided transfer screen (bag ⇄ stash / trunk / farm) ----------------
 // A, B: { side, name, obj, cap, weight(), guns (bool), empty }
-function moveItems(from, to, id, n) { if (id.startsWith('gun:')) { const g = id.slice(4), p = G.player;
-    if (from.side === 'bag') { const a = p.ammo[WI[g]] | 0; if (!a) return; if (!to.guns) return toast('Guns only go in your home gun locker'); G.stash.guns[g] = (G.stash.guns[g] | 0) + a; p.ammo[WI[g]] = 0; p.clip[WI[g]] = 0; if (p.weapon === WI[g]) p.weapon = bestWeapon(); }
-    else { giveWeapon(g, G.stash.guns[g] | 0); delete G.stash.guns[g]; } Snd.play('cock'); return; }
-  const it = ITEMS[id], room = it.w ? Math.floor((to.cap - to.weight()) / it.w) : 99999, k = Math.min(n, from.obj[id] | 0, room); if (k <= 0) { Snd.play('bad'); toast(to.name + ' is full'); return; }
-  from.obj[id] -= k; if (!from.obj[id]) delete from.obj[id]; to.obj[id] = (to.obj[id] | 0) + k; Snd.play('rustle'); }
-function transferView(H, A, B, extraFoot) { const P = Panel, sides = { [A.side]: [A, B], [B.side]: [B, A] }, present = new Set();
-  const listOf = S => { const ids = Object.keys(S.obj).filter(k => ITEMS[k] && S.obj[k] > 0); if (S.guns) { const g = S.side === 'bag' ? playerGuns() : gunTiles(G.stash.guns); ids.push(...Object.keys(g)); } return ids; };
-  const countOf = (S, id) => id.startsWith('gun:') ? (S.side === 'bag' ? G.player.ammo[WI[id.slice(4)]] : G.stash.guns[id.slice(4)]) | 0 : S.obj[id] | 0;
-  for (const S of [A, B]) for (const id of listOf(S)) present.add(gcatOf(id));
-  if (P.gsel && !sides[P.gsel.side]) P.gsel = null; if (P.gsel && !countOf(sides[P.gsel.side][0], P.gsel.key)) P.gsel = null;
-  [A, B].forEach((S, i) => { const c = H.col(S.name + '  ' + S.weight() + ' / ' + S.cap); gCap(H, c, S.weight(), S.cap); if (!i) gControls(H, c, present); else c.appendChild(H.mk('div', 'ghint', 'Tap an item to move part of a stack · press and drag to move it all'));
-    const g = gGrid(H, c, S.side), f = P.gfilt || 'all', ids = gSort(listOf(S).filter(id => f === 'all' || gcatOf(id) === f), S.obj);
-    for (const id of ids) { const O = sides[S.side][1], gun = id.startsWith('gun:'), n = countOf(S, id); gTile(H, g, S.side, id, gun ? '🔫' : ITEMS[id].e, gun ? WEAPONS[WI[id.slice(4)]].name : ITEMS[id].n, gun ? n + 'rd' : n, { canvas: gun ? gunIcon(id.slice(4)) : null, drop: side => side === O.side && moveItems(S, O, id, 9999) }); }
-    if (!ids.length) g.appendChild(H.mk('div', 'pempty', S.empty || 'Empty.')).style.gridColumn = '1 / -1'; });
-  // the selected stack: move some or all of it
-  if (P.gsel) { const [S, O] = sides[P.gsel.side], id = P.gsel.key, gun = id.startsWith('gun:'), n = countOf(S, id), col = H.body.querySelectorAll('.pcol')[S === A ? 0 : 1], arrow = S === A ? '→' : '←';
-    const btns = gun ? [H.btn(arrow + ' ' + (S.side === 'bag' ? 'Lock it up' : 'Take it'), () => { moveItems(S, O, id, 1); P.gsel = null; }, 'y', S.side === 'bag' && !O.guns)] : [n > 1 ? H.btn(arrow + ' 1', () => moveItems(S, O, id, 1)) : null, n > 3 ? H.btn(arrow + ' Half', () => moveItems(S, O, id, Math.ceil(n / 2))) : null, H.btn(arrow + ' All ' + n, () => { moveItems(S, O, id, 9999); if (!(S.obj[id] > 0)) P.gsel = null; }, 'y')];
-    if (!gun && S.side === 'bag') { const it = ITEMS[id]; if (it.heal || it.armor || it.repair || DFX[id]) btns.unshift(H.btn(DFX[id] ? 'Take' : 'Use', () => useInv(id))); }
-    gDetail(H, col, gun ? '🔫' : ITEMS[id].e, gun ? WEAPONS[WI[id.slice(4)]].name + ' · ' + n + ' rounds' : ITEMS[id].n + ' ×' + n, gun ? '' : itemInfo(id), btns); }
-  const fr = H.mk('div', ''); fr.style.cssText = 'display:flex;gap:6px;width:100%'; const fb = (l, f, dis) => { const b = H.btn(l, f, '', dis); b.style.flex = '1'; b.style.margin = '0'; fr.appendChild(b); };
-  const f = P.gfilt || 'all', bulk = (S, O) => { for (const id of listOf(S).filter(id => !id.startsWith('gun:') && (f === 'all' || gcatOf(id) === f))) moveItems(S, O, id, 9999); };
-  fb('Move ' + (f === 'all' ? 'all' : GCATS.find(x => x[0] === f)[1]) + ' →', () => bulk(A, B)); fb('← Take ' + (f === 'all' ? 'all' : GCATS.find(x => x[0] === f)[1]), () => bulk(B, A)); if (extraFoot) extraFoot(H, fb); H.foot.appendChild(fr); fr.querySelectorAll('.pb').forEach(b => b.style.padding = '8px 6px'); }
+/* moveItems(): replaced by the version in zz_guns5.js (only the last declaration of a function is used) */
+/* transferView(): replaced by the version in zz_guns5.js (only the last declaration of a function is used) */
 const BAG = () => ({ side: 'bag', name: 'Backpack', obj: G.inv, cap: invCap(), weight: invWeight, guns: false, empty: 'Your bag is empty.' });
 // home stash & car trunks
 { const ps = PMODES.store; PMODES.store = function (H) { const r = ps.call(this, H), home = this.opt.kind === 'home', car = this.opt.car; if (home && this.tab && this.tab !== 'stash') return r;

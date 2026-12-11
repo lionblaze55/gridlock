@@ -1,0 +1,4 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const g=homeGarages()[0]; for(const [id,c] of [['eng_v8',.9],['gearbox',.6],['tur:1',.5]]) unitGive(id,c);
+const c=new Car('sports',0,0,0); c.owned=1; c.legit=1; G.cars.push(c); storeIt(c); enterGarage(g); await w(300); Panel.open('hgarage',{g}); Panel.tab='veh'; Panel.wsel=myCars()[myCars().length-1].id; Panel.render(); await w(300);
+const sw=[...document.querySelectorAll('#panel .pcol')[1].querySelectorAll('button')].find(b=>/^Swap \(/.test(b.textContent)); sw.click(); await w(300); const o={pickIcons:document.querySelectorAll('#panel .pkmodal .pe.pei').length, pickRows:document.querySelectorAll('#panel .pkmodal .prow').length};
+Panel.slot=null; Panel.open('phone',{tab:'market'}); Panel.msub='parts'; Panel.psub='sell'; Panel.render(); await w(300); o.sellIcons=document.querySelectorAll('#panel .pe.pei').length; o.sellText=document.querySelector('#panel .pbody').innerText.slice(0,200); return o;})()

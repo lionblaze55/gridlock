@@ -1,4 +1,8 @@
 // ================= COMBAT / FX =================
+// Combat and effects (shooting is hitscan: fireHitscan; explosions; projectiles; particles in G.fx; decals),
+// player creation, death and respawn, messages (msg, toast), saving (doSave writes G.save to the current slot),
+// getting in and out of cars, weapon switching, and spawnCity: keeps traffic, parked cars and people topped up
+// around the player, spawning just out of sight and removing things far away.
 function spawnFx(t, x, y, a) {
   if (G.fx.length > 600) G.fx.shift();
   const f = { t, x, y, a: a || 0, life: 1, max: 1, vx: 0, vy: 0, s: 1 };
@@ -171,16 +175,7 @@ function respawnB() {
   doSave(true);
 }
 function addCash(n, quiet) { G.cash += n; if (!quiet) { Snd.play('cash'); } G.cashFlash = .5; }
-function crime(sev, label) {
-  const p = G.player; if (!p || p.dead) return;
-  let seen = false; const peds = G.scene ? G.scene.peds : G.peds;
-  for (const q of peds) if (q.role === 'cop' && !q.dead && dist2(q.x, q.y, p.x, p.y) < 450 * 450) { seen = true; break; }
-  if (!G.scene) for (const c of G.cars) if (c.type === 'cop' && c.driver && !c.dead && dist2(c.x, c.y, p.x, p.y) < 500 * 500) { seen = true; break; }
-  const before = stars();
-  G.heat = Math.min(5.99, G.heat + sev * (seen ? 1 : .45));
-  if (stars() > 0) G.lastSeen = G.t;
-  if (stars() > before) { G.starFlash = 1.5; Snd.play('starup'); if (before === 0) msg(label ? label + '! The cops are on to you.' : 'The cops are on to you!', '#ff6b6b'); }
-}
+/* crime(): replaced by the version in zo_law.js (only the last declaration of a function is used) */
 function msg(text, col) { G.msgs.push({ text, col: col || '#fff', t: 4.5 }); if (G.msgs.length > 3) G.msgs.shift(); }
 function toast(text) { G.toast = { text, t: 2.5 }; }
 
@@ -189,6 +184,11 @@ function spawnPoint() {
   if (sb) return { x: sb.door.x + FACEV[sb.door.f][0] * 22, y: sb.door.y + FACEV[sb.door.f][1] * 22 };
   return { x: roadCX(8), y: roadCY(4) };
 }
+// Saving. G.save is the save game: a plain object written as JSON to localStorage under slotKey(G.slot).
+// Live state that changes all the time (cash, ammo, bag, stash, weapons, outfit) lives on G and the player and is
+// copied into G.save here; everything else (life sim, garages, property, skills, devices...) is kept in G.save
+// directly by the code that owns it. zz_fix197 autosaves every minute and when the app goes to the background.
+// Never put objects with loops or live references into G.save: store.str cuts them, but the data is lost.
 function doSave(quiet) {
   const p = G.player; if (!p) return;
   G.save = Object.assign(G.save, { cash: G.cash, bank: G.bank, ammo: p.ammo.map(a => a === Infinity ? 0 : a), armor: Math.round(p.armor), outfit: p.shirt, skin: p.skin, inv: G.inv, stash: G.stash, wmods: G.wmods, wown: G.wown, rep: G.rep });
@@ -277,17 +277,13 @@ function playerFire0(aimA, charge) {
 function bestWeapon() { const p = G.player; for (let i = WEAPONS.length - 1; i > 0; i--) if (p.ammo[i] > 0 && i !== WI.rocket && i !== WI.molotov) return i; return 0; }
 function cycleWeapon() { const p = G.player; for (let k = 1; k <= WEAPONS.length; k++) { const i = (p.weapon + k) % WEAPONS.length; if (i === 0 || p.ammo[i] > 0) { p.weapon = i; p.reloadT = 0; toast(WEAPONS[i].name); Snd.play('cock'); return; } } }
 function giveWeapon(id, ammo) { const p = G.player, i = WI[id]; const had = p.ammo[i] > 0; p.ammo[i] = (p.ammo[i] || 0) + (ammo || WEAPONS[i].ammo0); if (!had) p.clip[i] = Math.min(p.ammo[i], pw(i).mag || 0); if (!had && (p.weapon === 0 || i < WI.molotov)) p.weapon = i; }
-function autoAim0(a, range) {
-  const p = G.player; let best = null, bs = .5; const ox = p.car ? p.car.x : p.x, oy = p.car ? p.car.y : p.y;
-  const peds = G.scene ? G.scene.peds : G.peds;
-  const cand = peds.filter(q => !q.dead && !q.talking).concat(G.settings.pvp ? Net.remoteTargets().filter(r => !r.inCar) : []);
-  for (const q of cand) { const d = dist(ox, oy, q.x, q.y); if (d > range) continue; const da = Math.abs(angDiff(a, Math.atan2(q.y - oy, q.x - ox))); const pri = (q.hostile || q.state === 'fight' || q.state === 'chase' || q.isRemoteTarget) ? .6 : 1; const sc = da * pri + d / range * .2; if (da < .5 && sc < bs && losClear(ox, oy, q.x, q.y)) { bs = sc; best = q; } }
-  return best ? Math.atan2(best.y - oy, best.x - ox) : a;
-}
 
 // ================= SPAWNING =================
 function viewRect(margin) { const z = G.cam.z, hw = VW / 2 / z + margin, hh = VH / 2 / z + margin; return [G.cam.x - hw, G.cam.y - hh, G.cam.x + hw, G.cam.y + hh]; }
 function inView(x, y, m) { const r = viewRect(m || 0); return x > r[0] && x < r[2] && y > r[1] && y < r[3]; }
+// Keeps the city alive around the player: tops up traffic, parked cars and pedestrians to a target count
+// that depends on time of day and district, spawning them out of view (never in front of you), and removes
+// anything far away and out of sight. In multiplayer only the "city authority" runs this (zz_share.js).
 function spawnCity(dt) {
   G.spawnT -= dt; if (G.spawnT > 0) return; G.spawnT = .3;
   const pl = G.player, fx = pCar() ? pCar().x : pl.x, fy = pCar() ? pCar().y : pl.y;

@@ -1,4 +1,5 @@
 // ================= MORE RIDES: hot hatch, wagon, little bug, lowrider, rally car, hearse, grand tourer, old farm truck =================
+// Adds the car types listed above to CAR_TYPES, with street spawn weights.
 Object.assign(CAR_TYPES, {
   hatch: { name: 'Zippa R', L: 30, W: 16.5, max: 640, acc: 560, steer: 3.3, grip: 9.8, hp: 95, mass: .85, off: .1, eb: 45, cols: ['#f4f4f4', '#d50000', '#1565c0', '#ffd600', '#212121', '#00897b'],
     deco(g, L, Wd) { g.fillStyle = '#111'; g.fillRect(-.6, 1.2, 1.5, Wd - 2.4); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(L * .78, Wd / 2 - 1.4, L * .1, 2.8); g.fillStyle = '#d32f2f'; g.fillRect(L * .93, 1.4, .8, Wd - 2.8); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(L * .45, Wd / 2 - 2.2, L * .5, .7); g.fillRect(L * .45, Wd / 2 + 1.5, L * .5, .7); } },

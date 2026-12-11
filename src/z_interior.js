@@ -1,4 +1,5 @@
 // ================= INTERIORS II: right-sized furniture and lived-in rooms =================
+// Furniture sizes, clutter on tables, searchable containers (SEARCHLOOT) and using things inside rooms.
 const FURN_K = .74;
 const SHRINK = new Set(['bed', 'drawer', 'sofa', 'tv', 'fridge', 'stove', 'table', 'chair', 'toilet', 'books', 'plant', 'wardrobe', 'stash', 'stool', 'booth', 'jukebox', 'arcade', 'piano', 'pool', 'gurney', 'cabinet', 'desk', 'computer', 'cooler', 'safe', 'crate', 'forklift', 'vend', 'atm', 'case', 'pshelf', 'target', 'wbench', 'register', 'change', 'lockers', 'vip', 'shelf', 'rug',
   'kingbed', 'bunk', 'lamp', 'aquarium', 'fireplace', 'hottub', 'gym', 'pingpong', 'records', 'guitar', 'trophy', 'safebox', 'beanbag', 'dining', 'cattree', 'telescope', 'xmastree']);
@@ -16,7 +17,7 @@ for (const k in CLUT) IT[k] = { s: CLUT[k][0], act: CLUT[k][1] || undefined };
 function shrinkItems(s) { for (const it of s.items) { if (!SHRINK.has(it.t) || it.small) continue; it.small = 1; const nw = Math.max(.32, it.w * FURN_K), nh = Math.max(.24, it.h * FURN_K);
   const top = it.y < .95, bot = it.y + it.h > s.h - 1.05, left = it.x < .95, right = it.x + it.w > s.w - 1.05;
   it.x = left ? it.x + it.w - nw : right ? it.x : it.x + (it.w - nw) / 2; it.y = top ? it.y + it.h - nh : bot ? it.y : it.y + (it.h - nh) / 2; it.w = nw; it.h = nh; } }
-function makeInterior(b) { const s = makeInterior0(b); shrinkItems(s); furnish(s, b); return s; }
+/* makeInterior(): replaced by the version in zh_inside.js (only the last declaration of a function is used) */
 // the decor catalogue and already-placed decor move to the new sizes (saved decor is migrated once)
 for (const d of DECOR) if (SHRINK.has(d[0])) { d[2] = Math.round(d[2] * FURN_K * 100) / 100; d[3] = Math.round(d[3] * FURN_K * 100) / 100; }
 function applyDecor(s) { const D = LIFE().decor[s.b.id]; if (D && !D.k2) { D.k2 = 1; for (const it of D.items) if (SHRINK.has(it.t)) { const nw = it.w * FURN_K, nh = it.h * FURN_K; it.x += (it.w - nw) / 2; it.y += (it.h - nh) / 2; it.w = nw; it.h = nh; } } applyDecor0(s); for (const it of s.items) if (it.deco) it.small = 1; }

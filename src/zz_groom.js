@@ -1,14 +1,8 @@
 // ================= WALK-IN GARAGE: a real room with your cars parked in bays (drive in → the car is parked, you step out inside) =================
-function garLayout(n) { const per = Math.min(Math.max(n, 3), 5), rows = Math.ceil(n / per); return { per, rows, w: Math.max(9, Math.ceil(per * 2.3 + 2.4)), h: Math.ceil(rows * 3.5 + 3.6) }; }
-function garSig() { return myCars().map(r => recId(r) + JSON.stringify([r.type, r.mods, r.missing, r.noEng, r.shell])).join('|') + '#' + garCap(); }
-function garItems(s) { const L = myCars(), cap = Math.max(garCap(), L.length), lay = garLayout(cap), items = [];
-  for (let i = 0; i < cap; i++) { const col = i % lay.per, row = Math.floor(i / lay.per), bx = 1.3 + col * 2.3, by = 1.2 + row * 3.5, r = L[i]; if (r) recId(r);
-    if (r) { const d = CAR_TYPES[r.type], lw = Math.min(1.5, d.W * 2 / T), lh = Math.min(3, d.L * 2 / T); items.push({ t: 'gcar', x: bx + (1.9 - lw) / 2, y: by + (3 - lh) / 2, w: lw, h: lh, bx, by, rid: r.id, used: 0 }); }
-    else items.push({ t: 'gbay', x: bx, y: by, w: 1.9, h: 3, used: 0, small: 1, flat: 1, n: i + 1 }); }
-  items.push({ t: 'gshelf', x: lay.w - 1.75, y: lay.h - 3.4, w: .7, h: 2, used: 0 }); s.items = items; s.sig = garSig(); }
-function enterGarage(g) { const lay = garLayout(Math.max(garCap(), myCars().length)), w = lay.w, h = lay.h, solid = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x === 0 || y === 0 || x === w - 1 || y === h - 1) solid[y * w + x] = 1;
-  const dx = Math.floor(w / 2); solid[(h - 1) * w + dx] = 0; const s = { b: g.b, garage: g, w, h, floor: 'concrete', items: [], npcDefs: [], solid, door: { x: (dx + .5) * T, y: (h - .6) * T }, peds: [], loot: {} }; garItems(s);
-  const p = G.player; G.outPos = { x: g.ax + g.f[0] * 12, y: g.ay + g.f[1] * 12, b: g.b }; G.scene = s; p.x = s.door.x; p.y = s.door.y - 44; p.a = -Math.PI / 2; p.kx = p.ky = 0; G.fade = 1; G.sitting = null; G.hgIn = g; Snd.play('door'); toast((g.b.name === 'Your Apartment' ? 'Your garage' : 'Garage') + ' · ' + myCars().length + '/' + garCap()); }
+/* garLayout(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
+/* garSig(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
+/* garItems(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
+/* enterGarage(): replaced by the version in zz_fleet.js (only the last declaration of a function is used) */
 function garRoomTick() { const s = G.scene; if (!s || !s.garage) return; if ((G.grT = (G.grT || 0) - 1) > 0) return; G.grT = 20; if (s.sig !== garSig()) garItems(s); }
 function garCarObj(it) { const r = myCars().find(r => r.id === it.rid); if (!r) return null; if (!it.car) { const c = new Car(r.type, 0, 0, -Math.PI / 2); applyMods(c, Object.assign({}, r.mods || {})); if (r.mods && r.mods.p) c.color = r.mods.p; c.missing = r.missing || {}; c.noEng = r.noEng; c.ai = { mode: 'parked' }; it.car = c; } it.car.x = (it.bx + .95) * T; it.car.y = (it.by + 1.5) * T; return it.car; }
 { const _di = drawItem; drawItem = function (it, s) { const g = ctx;

@@ -1,4 +1,5 @@
 // ================= RARE PARTS (eye-wateringly expensive at mod shops) + a parts marketplace to buy & sell them =================
+// Rare parts and the parts marketplace.
 RIMS.push({ n: 'Forged magnesium', c: '#5f6b75' }); MODOPTS.rim.o.push(['Forged magnesium', 11000]);
 MODOPTS.eng.o.push(['Built race motor', 24000]); MODOPTS.tur.o.push(['Twin-turbo kit', 19000]); MODOPTS.ecu.o.push(['Motorsport ECU', 8500]); MODOPTS.hnd.o.push(['Motorsport coilovers', 9000]); MODOPTS.brk.o.push(['Carbon-ceramic brakes', 8000]); MODOPTS.arm.o.push(['Military-grade armor', 14000]);
 MODOPTS.ecu.o.push(['Custom piggyback ECU', 13000], ['Standalone race ECU', 21000]); MODOPTS.eng.o.push(['Stroker motor — hand-tuned', 36000]); MODOPTS.tur.o.push(['Ball-bearing big turbo', 27000]); MODOPTS.tyr.o.push(['R-compound semi-slicks', 9500]);

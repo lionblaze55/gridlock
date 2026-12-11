@@ -1,0 +1,4 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const L=W.links, o={log:[]}; G.tod=13; G.player.x=L.tee1.x-120; G.player.y=L.tee1.y; await w(800); G.cash=5000; golfStart(); await w(300); const gf=G.golf;
+// tap-to-aim check
+const r=cv.getBoundingClientRect(); const a0=gf.aim; cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:r.left+VW*.6, clientY:r.top+VH*.2, bubbles:true})); window.dispatchEvent(new PointerEvent('pointerup',{})); o.tapAim=+(gf.aim-a0).toFixed(2);
+for(let shot=0; shot<20 && G.golf && gf.cur<=3; shot++){ while(G.golf && gf.state!=='aim') await w(100); if(!G.golf||gf.cur>3) break; const h=L.holes[gf.cur-1], b=gf.ball; gf.aim=Math.atan2(h.pin.y-b.y,h.pin.x-b.x); const need=golfNeed(); const p=Math.min(.95,need); o.log.push(gf.cur+':'+CLUBS[gf.club].n+':'+lieAt(b.x,b.y)+':'+p.toFixed(2)); golfShoot(p); await w(150);} o.cards=gf.cards; return o;})()

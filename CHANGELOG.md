@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.08 — Documentation, a wiki, and tidier code
+Nothing changes in how the game plays. This release is for people reading or changing the code, plus a wiki for players.
+- **A wiki**, in `wiki/` and on the website: a player guide (getting started, controls, the city, every way to make money, cars, police, weapons, hacking, property, the phone, skills and side activities, multiplayer, settings, FAQ) and developer pages (architecture, conventions, systems in depth, tools, release checklist, and a code map of every source file).
+- **The website builds itself.** GitHub Actions now builds the landing page, the game at `/play` and the wiki from source on every push, so generated copies are no longer committed. The site's images are WebP (about half the size) and the version number comes from this changelog.
+- **Comments:** every source file has a header saying what it does, and the core code (car physics, the update chain, saving, rendering, networking) explains itself in more depth.
+- **Dead code removed:** 31 functions that were declared twice (only the last copy ever ran, so the others were dead) and 27 functions and constants nothing used. The game file is about 23 KB smaller, even with all the new comments.
+- **`tools/dev.py`**, one helper for everyday work: `build`, `lint` (catches duplicate functions, broken wraps, build-list mistakes and unused code), `who` (where a function is defined and everything that wraps it), `grep`, `map`, `new`, `serve` (play on your phone over Wi-Fi), `site`, `test` and `release`.
+- **Tests in the repo:** the 175-test regression suite is now in `tests/`, with a baseline of known failures, and `tools/dev.py test` reports only new ones. Every push runs lint and a few smoke tests (`.github/workflows/check.yml`).
+- **Test tools work from any checkout:** the HUD audit, bot playthroughs, benchmarks and multiplayer tests no longer contain paths from the development machine (set `CHROME=` to use an installed browser). Old one-off scripts moved to `tools/legacy/`.
+- **Build list** in `tools/build.py` is grouped and commented instead of one long line.
+- How to Play lists all nine payphone jobs.
+- `CONTRIBUTING.md` added. `tools/publish_github_wiki.py` copies the wiki into the GitHub Wiki tab if you want it there too.
+
 ## 2.07 — More detailed people, a calmer pace, first-time tips, a website
 - **People have more detail.** Shoulders, ears, a nose, collars and lapels, sunglasses that actually show, and hair with a bit of texture. Townsfolk vary more too: some wear striped or printed shirts, some carry a backpack, a satchel or a side bag, some wear headphones or a scarf, some have beards. Police have epaulettes, a radio and a peaked cap; SWAT wear vests with pouches. Your own character looks exactly as you styled them.
 - **A calmer pace, closer to the old top-down games.**

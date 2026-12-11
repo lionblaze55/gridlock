@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const D=W.downs; G.tod=13; G.player.x=D.cx-200; G.player.y=D.cy-D.ry+180; G.settings.zoom=.42; await w(1500); const R=hrRace(); G.cash=20000; hrBet(R.hs[0],'win',1000); hrBet(R.hs[1],'place',1000); R.t0=G.t-HR.bet-HR.post+.5; await w(9000); const o={phase:R.phase, lead:R.hs.map(h=>Math.round(h.s)).join(',')}; return o;})()

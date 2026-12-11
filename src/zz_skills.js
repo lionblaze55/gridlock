@@ -17,7 +17,6 @@ const SKS = () => { const S = G.save; if (!S.sk) { S.sk = {}; for (const k in SK
   // existing saves start with credit for what they've already done
   try { const H = S.hk; if (H && H.lvl) S.sk.hack.l = Math.min(SK_MAX, 1 + H.lvl * 2); const C = S.cook; if (C) S.sk.cook.l = Math.min(10, 1 + Math.floor(Object.values(C).reduce((a, v) => a + (v | 0), 0) / 3)); } catch (e) { } }
   for (const k in SKDEF) if (!S.sk[k]) S.sk[k] = { l: 1, x: 0 }; return S.sk; };
-const skF = k => (SKS()[k].l - 1) / (SK_MAX - 1);
 function skSync() { if (!G.save) return; const S = SKS(); for (const k in SKDEF) SKM[k] = (S[k].l - 1) / (SK_MAX - 1); }
 function skGain(k, n) { if (!G.save || !SKDEF[k] || !(n > 0) || (typeof Net !== 'undefined' && Net.room && G.player && G.player.dead)) return; const s = SKS()[k]; if (s.l >= SK_MAX) return; s.x += n;
   while (s.l < SK_MAX && s.x >= skNeed(s.l)) { s.x -= skNeed(s.l); s.l++; skSync(); const D = SKDEF[k]; msg(D[0] + ' ' + D[1] + ' level ' + s.l + (s.l === SK_MAX ? ' — MAXED!' : ''), '#ffd23f'); Snd.play('mission'); G.skFlash = { k, t: G.t }; }

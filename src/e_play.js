@@ -1,4 +1,9 @@
 // ================= DIALOG UI =================
+// The dialog box (say / showDialog), entering and leaving buildings, interacting with things (USE),
+// talking to people, shops, items, payphone missions (genMission / startMission), the camera, and update0:
+// the per-frame game update. update0 is the bottom of a chain: update0 <- updateK <- updateZ <- update,
+// and dozens of later files wrap `update` again. Order inside update0: timers, player control, traffic and
+// people (outside) or the room (inside), projectiles and fx, then all the subsystem ticks, then the camera.
 const dlgEl = document.getElementById('dlg');
 let dlgTyper = null;
 function showDialog(who, text, opts) {
@@ -450,6 +455,11 @@ function controlPlayer0(dt) {
     } else if (I.fire) { const rng = pw(p.weapon).range || 300, gun = WEAPONS[p.weapon].melee === undefined; const a = I.aiming ? (G.settings.assist && gun ? aimMagnet(I.aimA, rng) : I.aimA) : (G.settings.assist && gun ? autoAim(p.a, rng) : p.a); p.a = a; playerFire(a); }
   }
 }
+// The per-frame game update (dt in seconds, at most 0.05). This is the base of a chain:
+//   update0 (here) <- updateK (zk_factory.js) <- updateZ (zm_icons.js) <- update (zz_return.js)
+// and after that dozens of files wrap `update` to add their own tick. A wrapper usually looks like:
+//   { const _u = update; update = function (dt) { _u(dt); if (G.mode === 'play') myTick(dt); }; }
+// Run `python3 tools/dev.py who update` to list them all in order.
 function update0(dt) {
   G.t += dt; updateWorldTime(dt);
   Net.update(dt);
@@ -466,6 +476,7 @@ function update0(dt) {
   if (p.dead) { if (G.t > G.respawnAt) respawn(); }
   else controlPlayer(dt);
   Input.clearEdges();
+  // outside: keep the street population topped up, then move every car and person and resolve collisions
   if (!G.scene) {
     spawnCity(dt);
     for (const c of G.cars) { if (c.ai) updateCarAI(c, dt); updateCar(c, dt); if (c.dead) c.deadT = (c.deadT || 0) + dt; }

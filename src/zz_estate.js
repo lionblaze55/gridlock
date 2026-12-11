@@ -43,7 +43,6 @@ function doSell(b) { const I = placeInfo(b), L = LIFE(); if (I.last || I.full) r
   if (G.save.spawn === b.id) { const h = homeB(); G.save.spawn = h ? h.id : undefined; }
   G.hgT = 0; garAssign(); addCash(I.val + I.safe); Snd.play('cash'); msg('🏷 Sold ' + I.name + ' for ' + money(I.val + I.safe) + '.', '#2ecc71');
   if (G.scene && (G.scene.b === b || (G.scene.garage && G.scene.garage.b === b))) exitBuilding(); doSave(true); if (Panel.mode) Panel.render(); }
-function sellProperty(id) { return sellPlace(W.buildings[id]); }
 function sellRow(H, col, b) { const I = placeInfo(b), sub = money(I.val + I.safe) + (I.slots ? ' · −' + I.slots + ' garage' : '') + (I.last ? ' · your only home — can\'t sell' : I.full ? ' · garage too full' : '');
   return H.row(col, '🏷', 'Sell ' + I.name, sub, [H.btn('Sell…', () => sellPlace(b), 'r', I.last)]); }
 const myPlaces = () => { const out = [], a = aptB(); if (a && aptMine()) out.push(a); for (const id of Object.keys(LIFE().own)) { const b = W.buildings[id]; if (b && b.realty && !b.realty.apt) out.push(b); } return out; };

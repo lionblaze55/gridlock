@@ -1,0 +1,2 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); G.cash=3e6; Panel.open('phone',{tab:'empire'}); Panel.tab='empire'; Panel.render(); await w(200); const o={a:document.querySelector('#panel .pbody').innerText.replace(/\n/g,' / ').slice(0,400)};
+buyProperty(W.bunker.realty); buyProperty(W.realty.find(r=>r.kind==='club')); Panel.sel=W.bunker.id; Panel.render(); await w(200); o.b=document.querySelector('#panel .pbody').innerText.replace(/\n/g,' / ').slice(0,1200); return o;})()

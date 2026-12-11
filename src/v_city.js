@@ -28,12 +28,7 @@ function huntingShot(aimA) { const p = G.player; if (!p || G.scene) return false
 
 // ---------- cars are witnesses too ----------
 function scareCars(x, y, r, th) { if (G.scene) return; for (const c of G.cars) if (c.ai && c.ai.mode === 'traffic' && c.driver && c.driver !== G.player && dist2(c.x, c.y, x, y) < r * r && losClear(c.x, c.y, x, y)) reactCar(c, 'fear', th || G.player); }
-function pickWitness(p) {
-  const C = [], peds = G.scene ? G.scene.peds : G.peds;
-  for (const q of peds) { if (q.dead || q.gang || q.dealer || q.role === 'cop' || q.isPlayer || q.hostile || q.state === 'fight') continue; const d2 = dist2(q.x, q.y, p.x, p.y); if (d2 < 380 * 380 && losClear(q.x, q.y, p.x, p.y)) C.push([q, d2, .6]); }
-  if (!G.scene) for (const c of G.cars) { const dr = c.driver; if (!dr || dr === p || c.dead || dr.gang || dr.role === 'cop' || c.remote) continue; const d2 = dist2(c.x, c.y, p.x, p.y); if (d2 < 460 * 460 && losClear(c.x, c.y, p.x, p.y)) C.push([c, d2, .35]); }
-  C.sort((a, b) => a[1] - b[1]); for (const [o, , pr] of C) if (Math.random() < pr) return o; return null;
-}
+/* pickWitness(): replaced by the version in zz_stealth2.js (only the last declaration of a function is used) */
 
 // ---------- minimap zoom ----------
 const MZ = () => [1, .6, .36][G.settings.miniZoom | 0];

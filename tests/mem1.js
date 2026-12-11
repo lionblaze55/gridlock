@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; await w(500); const d=districtAt(p.x,p.y); MEM()[d]={car:{},shirt:{[p.shirt]:3},t:0}; o.k0=knownHere(); G.memT=0; await w(700); o.k1=knownHere(); o.left=JSON.stringify(MEM()[d]); return o;})()

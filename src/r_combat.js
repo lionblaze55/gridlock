@@ -1,4 +1,6 @@
 // ================= COMBAT FEEL: panicking & fighting drivers, tyres, aim assist, charged throws =================
+// How fights feel: drivers who panic or fight back, shooting tyres out, aim assist, and charged throws
+// (molotovs, grenades) where holding the button longer throws further.
 const flatsN = c => c.flat ? (c.flat & 1) + (c.flat >> 1 & 1) + (c.flat >> 2 & 1) + (c.flat >> 3 & 1) : 0;
 const hasTyres = c => !c.d.boat && !c.d.tank;
 function wheelLocal(c, bit) { // bit 1 front-left, 2 front-right, 4 rear-left, 8 rear-right (two-wheelers use 1 and 4)
@@ -86,16 +88,6 @@ function drawFlats(c) {
 }
 
 // ---- aim assist
-function autoAimT0(a, range, cone) {
-  const p = G.player, ox = p.car ? p.car.x : p.x, oy = p.car ? p.car.y : p.y; let best = null, bs = 1e9;
-  const peds = G.scene ? G.scene.peds : G.peds, cand = peds.filter(q => !q.dead && !q.talking && q !== p).concat(G.settings.pvp ? Net.remoteTargets().filter(r => !r.inCar) : []);
-  const consider = (q, x, y, pri) => { const d = dist(ox, oy, x, y); if (d > range || d < 4) return; const da = Math.abs(angDiff(a, Math.atan2(y - oy, x - ox))); if (da > cone) return; const sc = (da / cone + d / range * .45) * pri; if (sc < bs && losClear(ox, oy, x, y)) { bs = sc; best = q; } };
-  for (const q of cand) consider(q, q.x, q.y, q.isRemoteTarget || q.hostile || q.state === 'fight' || (q.role === 'cop' && q.state === 'chase') ? .3 : q.role === 'cop' ? .8 : 1);
-  if (!G.scene) for (const c of G.cars) { if (c.dead || c === p.car || !c.driver || c.driver === p) continue; const hostile = (c.ai && c.ai.mode === 'chase') || c.siren > 0 && stars() > 0 || (c.driver.gang && G.gangAggro[c.driver.gang] > 0); if (hostile) consider(c, c.x, c.y, .7); }
-  return best;
-}
-function autoAim1(a, range) { const p = G.player, t = autoAimT(a, range, p.car ? .7 : .62); if (!t) return a; G.aimTarget = t; G.aimLockT = G.t; const ox = p.car ? p.car.x : p.x, oy = p.car ? p.car.y : p.y; return Math.atan2(t.y - oy, t.x - ox); }
-function aimMagnet0(a, range) { const p = G.player, t = autoAimT(a, range, .2); if (!t) return a; G.aimTarget = t; G.aimLockT = G.t; return Math.atan2(t.y - p.y, t.x - p.x); }
 const isThrow = i => WEAPONS[i] && WEAPONS[i].proj === 'molotov';
 function throwRange(ch) { if (ch < .15 && G.aimTarget && G.aimLockT > G.t - .6 && !G.aimTarget.dead) { const p = G.player; return clamp(dist(p.x, p.y, G.aimTarget.x, G.aimTarget.y), 90, 620); } return lerp(90, 620, ch); }
 function combatTick(dt) {

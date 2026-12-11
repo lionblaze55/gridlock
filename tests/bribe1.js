@@ -1,0 +1,6 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player, o={}; G.cash=5000; const sp=randStreetPoint(0,99999,TILE.WALK); p.x=sp.x; p.y=sp.y; await w(300);
+const run = async (label, sev) => { G.rap=[{k:label,n:1,sev}]; G.heat=sev; const q=new Ped(p.x+60,p.y,{role:'cop'}); q.state='chase'; q.target=p; G.peds.push(q); await w(400); const r={stars:stars(), ok:bribeable(), cop:!!bribeCop(), btn:!!Input.bribeBtn};
+  bribeOffer(q); await w(150); r.opts=[...document.querySelectorAll('#dlg .opts button')].map(b=>b.textContent+(b.disabled?'(dis)':'')); const b2=[...document.querySelectorAll('#dlg .opts button')][1]; const c0=G.cash; if(b2 && !b2.disabled) { b2.click(); await w(200); r.res=[G.cash-c0, stars(), (G.rap||[]).map(e=>e.k).join(',')]; } else closeDialog(); q.dead=1; return r; };
+o.theft=await run('Theft', 1.2); o.murder=await run('Murder', 1.5);
+// stats over many tries
+let ok=0; for(let i=0;i<200;i++){ G.rap=[{k:'Theft',n:1,sev:1.2}]; G.heat=1.2; const q=new Ped(p.x+60,p.y,{role:'cop'}); G.peds.push(q); bribeOffer(q); const b=[...document.querySelectorAll('#dlg .opts button')][1]; const s0=stars(); b.click(); if(stars()===0) ok++; q.dead=1; G.cash=5000; } o.rate=ok/200; return o;})()

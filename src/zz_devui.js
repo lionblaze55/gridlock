@@ -4,7 +4,6 @@
 // at Byte Depot's Tech Bar you buy new parts and add-ons and they fit them on the spot (old parts go to your bin).
 const devStatBars = d => { const s = devStats(d), pc = s.f === 'pc'; return [['Speed', s.speed / 9], pc ? ['Cracking', s.crack / 7] : ['Hack range', (s.range - 260) / 700], pc ? ['Storage', s.store / 6] : ['Charges', s.charges / 10], ['Cooling headroom', clamp(1.4 - s.heat, 0, 1)]]; };
 const locName = l => l === 'carry' ? 'on you' : 'on your home network';
-const myOffice = () => W.buildings.find(b => b.office && owned(b));
 function devHome(H, P, shop) { const D = DEV(), L = D.list;
   H.title.textContent = shop ? '🔧 Byte Depot Tech Bar' : '🖥 Electronics bench';
   const c = H.col('Your devices · ' + L.length); let sel = L.find(d => 'd' + d.uid === P.dwSel) || null; if (!sel) P.dwSel = null;

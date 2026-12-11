@@ -1,4 +1,6 @@
 // ================= LUCKY VARRO CASINO: slots, blackjack, roulette, dice, prize wheel, race book, player-vs-player dice duels =================
+// The casino building and its games. Results that other players in a room should agree on are seeded from the
+// room and the time (czSeed), so everyone sees the same roulette number and race winner.
 DOORCOL.casino = '#ffd54f'; DOORICON.casino = '🎰'; FLOORS.casino = ['#5a1024', '#4c0d1e'];
 Object.assign(IT, { slot: { s: 1, act: 'Play the slots' }, bjtable: { s: 1, act: 'Play blackjack' }, roulette: { s: 1, act: 'Play roulette' }, craps: { s: 1, act: 'Play dice (over / under 7)' }, wheel: { s: 1, act: 'Spin the prize wheel  $120' }, racebook: { s: 1, act: 'Bet on the races' }, duel: { s: 1, act: 'Dice duel (against players)' }, czcage: { s: 1, act: 'Cashier' } });
 const CZ = () => LIFE().casino || (LIFE().casino = { won: 0, lost: 0, plays: 0, big: 0 });

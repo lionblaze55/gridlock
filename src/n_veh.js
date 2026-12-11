@@ -1,4 +1,6 @@
 // ================= MORE VEHICLES, TUNING, ENGINE SWAPS, PROJECT GARAGE =================
+// More vehicles and everything about tuning: values (carValue), engines (ENGS) and swaps, mods (modOpts),
+// stats (calcSt), motorbike riding, and the first project-garage code.
 Object.assign(CAR_TYPES.van, { box: 1 }); Object.assign(CAR_TYPES.swat, { box: 1, siren: 1, eb: 24 }); Object.assign(CAR_TYPES.cop, { siren: 1 });
 Object.assign(CAR_TYPES.pickup, { pick: 1, off: .75 }); Object.assign(CAR_TYPES.truck, { eb: 22, off: .4 }); Object.assign(CAR_TYPES.sports, { off: .15 }); Object.assign(CAR_TYPES.muscle, { off: .25 });
 Object.assign(CAR_TYPES.tractor, { off: 1, eb: 20 }); Object.assign(CAR_TYPES.bike, { two: 1, rider: 1, off: .45, eb: 25, wl: 6.5, wt: 2.8, seat: 8, bar: 14.5, loud: .3 });

@@ -1,4 +1,8 @@
 // ================= INPUT =================
+// Touch, mouse and keyboard. Input.layout() decides where the on-screen controls go for the current screen size
+// and settings; the result is kept in Input._L. The left half of the screen is the movement stick.
+// Buttons are circles {id, x, y, r, show}. Edge-triggered presses are cleared each frame by Input.clearEdges().
+// Input.kbd is true once a key has been used, so hints can show keys instead of buttons.
 const Input = {
   mx: 0, my: 0, aimA: 0, aiming: false, fire: false, hand: false, rev: false, gas: false, sprint: false, steer: 0, kbd: false,
   edge: {}, held: {}, stick: { active: false }, aim: { active: false }, ptr: {}, keys: {}, mouse: { x: 0, y: 0, t: -9, down: false },

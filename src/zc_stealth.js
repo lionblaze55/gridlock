@@ -1,4 +1,6 @@
 // ================= SUPPRESSORS: a silenced shot only gives you away to someone looking right at you =================
+// Suppressed weapons and who notices a shot (seesPlayer), cops investigating noises, and people stepping out of
+// the way of cars (pushOutOfCars, passCheck).
 const CIVR = new Set(['civ', 'patron', 'worker', 'resident', 'kid', 'dancer', 'teller', 'nurse', 'doctor', 'patient', 'prisoner', 'clerk', 'vendor', 'rancher', 'perf', 'dj', 'boss']);
 // eye contact: close enough, facing you, nothing in the way (or practically touching)
 function seesPlayer(q, range) { const p = G.player, d2 = dist2(q.x, q.y, p.x, p.y), R = range || 380; if (d2 > R * R) return false; if (d2 < 56 * 56) return true; if (Math.abs(angDiff(q.a, Math.atan2(p.y - q.y, p.x - q.x))) > 1.15) return false; return losClear(q.x, q.y, p.x, p.y); }

@@ -1,4 +1,6 @@
 // ================= MAP (pan / zoom / GPS routes) + RESPAWN SAFETY =================
+// The full-screen city map: pan and zoom, icons, tap to set a GPS route (navRoute follows roads; drawNavPath
+// draws it), and respawn safety (you don't wake up next to a gang that wants you dead).
 const MAPV = { z: 1, cx: N / 2, cy: N / 2, ptrs: {}, sel: null, btns: [], last: 0, key: 0 };
 const mapS = () => Math.min(VW, VH) / N * MAPV.z;
 const mapToScr = (wx, wy) => [VW / 2 + (wx / T - MAPV.cx) * mapS(), VH / 2 + (wy / T - MAPV.cy) * mapS()];
@@ -7,13 +9,6 @@ function mapClamp() { MAPV.z = clamp(MAPV.z, 1, 12); MAPV.cx = clamp(MAPV.cx, 0,
 function mapZoom(f, sx, sy) { const [wx, wy] = scrToMap(sx, sy); MAPV.z = clamp(MAPV.z * f, 1, 12); const S = mapS(); MAPV.cx = wx / T - (sx - VW / 2) / S; MAPV.cy = wy / T - (sy - VH / 2) / S; mapClamp(); }
 function mapCentre() { const p = G.scene ? G.outPos : (pCar() || G.player); MAPV.cx = p.x / T; MAPV.cy = p.y / T; }
 function closeMap() { G.fullMap = false; MAPV.ptrs = {}; MAPV.sel = null; }
-function mapPOIs0() {
-  const out = []; for (const b of W.buildings) if (b.door && DOORCOL[b.type]) out.push({ x: b.door.x, y: b.door.y, c: DOORCOL[b.type], r: 4, n: b.name });
-  for (const z of W.sprays) out.push({ x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2, c: z.kind === 'chop' ? '#ff7a30' : '#f2c230', r: 5, n: z.b ? z.b.name : z.kind === 'chop' ? 'Chop shop' : 'Customs garage' });
-  for (const d of W.dealerSpots) out.push({ x: d.x, y: d.y, c: '#66bb6a', r: 3, n: 'Dealer' });
-  if (COOP) out.push({ x: COOP.x, y: COOP.y, c: '#8bc34a', r: 7, n: 'Big Valley Co-op' }); for (const f of FARMS) out.push({ x: f.b.door.x, y: f.b.door.y, c: owned(f.b) ? '#2ecc71' : '#c5e1a5', r: 4.5, n: f.b.name + (owned(f.b) ? '' : ' (for sale)') }); for (const b of W.buildings) if (b.sub === 'market' || b.sub === 'pets') out.push({ x: b.door.x, y: b.door.y, c: b.sub === 'pets' ? '#ff8a65' : '#8bc34a', r: 4.5, n: b.name }); for (const ph of W.phones) out.push({ x: ph.x, y: ph.y, c: '#5dade2', r: 3, n: 'Payphone' });
-  return out;
-}
 function drawFullMap() {
   const now = performance.now(); if (now - MAPV.last > 400) { MAPV.ptrs = {}; MAPV.sel = null; if (!MAPV.init) { MAPV.init = 1; MAPV.z = 2; mapCentre(); mapClamp(); } else if (MAPV.z > 1.05) mapCentre(); } MAPV.last = now;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, VW, VH);

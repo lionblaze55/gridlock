@@ -1,4 +1,6 @@
 // ================= COUNTRYSIDE =================
+// The countryside around the city: extra tile pictures, forests, fields and farm roads, tall props (trees) that
+// are drawn above people, and roadside spots (fruit stands etc.).
 Object.assign(PROPDEF, {
   pine: { r: 9, solid: 1 }, fruit: { r: 9, solid: 1, act: 'Pick fruit' }, silo: { r: 26, solid: 1 }, hay: { r: 13, solid: 1, act: 'Search hay bale' }, scarecrow: { r: 5, solid: 1, knock: 1 },
   cow: { r: 13, solid: 1, act: 'Pet the cow' }, campfire: { r: 9, solid: 0, act: 'Sit by the fire' }, fishspot: { r: 8, solid: 0, act: 'Go fishing' }, rock: { r: 14, solid: 1 },
@@ -22,23 +24,7 @@ function buildTiles2() {
     addTile('crh' + c, (g, r) => { asph(g, r); if (c === 0) shoulder(g, r, 0, 0); if (c === 3) shoulder(g, r, 1, 0); if (c === 0) { g.fillStyle = '#d8d8cc'; g.fillRect(0, 21, 32, 1); } if (c === 3) { g.fillStyle = '#d8d8cc'; g.fillRect(0, 10, 32, 1); } g.fillStyle = '#e3b21f'; if (c === 1) { g.fillRect(2, 31, 12, 1); g.fillRect(18, 31, 12, 1); } if (c === 2) { g.fillRect(2, 0, 12, 1); g.fillRect(18, 0, 12, 1); } }, 2030 + c);
   }
 }
-function drawCustomCar(g, type, col, L, Wd, wreck) {
-  const dk = shade(col, .6), lt = shade(col, 1.3);
-  if (type === 'tractor') {
-    g.fillStyle = '#0d0d0d'; g.fillRect(1, -3, 12, 5); g.fillRect(1, Wd - 2, 12, 5); g.fillStyle = '#2a2a2a'; for (let x = 2; x < 13; x += 2.4) { g.fillRect(x, -3, 1, 5); g.fillRect(x, Wd - 2, 1, 5); }
-    g.fillStyle = '#111'; g.fillRect(L - 8, 1.5, 6, 2.5); g.fillRect(L - 8, Wd - 4, 6, 2.5);
-    g.fillStyle = dk; g.fillRect(3, 3, 12, Wd - 6); g.fillStyle = col; g.fillRect(12, 5, L - 14, Wd - 10); g.fillStyle = lt; g.fillRect(13, Wd / 2 - 1.5, L - 16, 3);
-    g.fillStyle = wreck ? '#111' : '#1d3044'; g.fillRect(4, 4, 9, Wd - 8); g.fillStyle = wreck ? '#222' : lt; g.fillRect(5, 5, 7, Wd - 10);
-    g.fillStyle = '#333'; g.beginPath(); g.arc(L - 9, 6.5, 1.3, 0, TAU); g.fill(); if (!wreck) { g.fillStyle = '#fffbd0'; g.fillRect(L - 2.5, 5.5, 1.5, 2); g.fillRect(L - 2.5, Wd - 7.5, 1.5, 2); }
-  } else { // bike
-    const m = Wd / 2;
-    g.fillStyle = '#0b0b0b'; g.fillRect(-1, m - 1.6, 7, 3.2); g.fillRect(L - 6, m - 1.4, 7, 2.8);
-    g.fillStyle = '#777'; g.fillRect(3, m - 3.2, 5, 1.2); g.fillRect(3, m + 2, 5, 1.2);
-    g.fillStyle = dk; g.fillRect(4, m - 2.2, L - 9, 4.4); g.fillStyle = col; g.beginPath(); g.ellipse(L * .56, m, 4.2, 2.6, 0, 0, TAU); g.fill(); g.fillStyle = lt; g.fillRect(L * .48, m - .6, 4, 1.2);
-    g.fillStyle = '#1a1a1a'; g.fillRect(5, m - 2, 6, 4); g.fillStyle = '#999'; g.fillRect(L - 7.5, 0, 1.2, Wd); g.fillStyle = '#222'; g.fillRect(L - 8, -.6, 2.2, 1.6); g.fillRect(L - 8, Wd - 1, 2.2, 1.6);
-    if (!wreck) { g.fillStyle = '#fffbd0'; g.fillRect(L - 1.2, m - 1, 1.4, 2); g.fillStyle = '#d61f1f'; g.fillRect(-.5, m - 1, 1, 2); }
-  }
-}
+/* drawCustomCar(): replaced by the version in zl_moto.js (only the last declaration of a function is used) */
 function genRural(blk, rng, rr) {
   const { bx, by, d } = blk;
   const set = (x, y, t) => { if (x >= bx && x < bx + 12 && y >= by && y < by + 12) W.tile[idx(x, y)] = t; };

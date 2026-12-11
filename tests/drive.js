@@ -1,0 +1,1 @@
+(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)); const p=G.player; const c=G.cars.find(c=>!c.dead&&!c.driver&&!c.d.boat&&dist(c.x,c.y,p.x,p.y)<2000)||G.cars[0]; p.x=c.x+30;p.y=c.y; enterCar(c); Input.stick={active:true,ox:90,oy:300,dx:0,dy:-1}; await w(2500); return {car:c.d.name};})()
