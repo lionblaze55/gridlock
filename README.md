@@ -1,56 +1,62 @@
 # Gridlock: San Varro
 
-A 2D top-down open-world crime game in the style of the classic top-down GTA games, built for phones and the browser. It ships as a single self-contained HTML file and as an Android app, with optional online room multiplayer.
+A top-down open-world crime game for phones and the browser, in the spirit of the first GTA games. The whole thing is one HTML file you can open anywhere, and there's an Android app with LAN multiplayer.
 
-**Current version: 1.92**
+**Play it:** https://lionblaze55.github.io/gridlock/ · **Android:** [Gridlock-SanVarro.apk](android/apk/Gridlock-SanVarro.apk) · **What's new:** [CHANGELOG.md](CHANGELOG.md)
 
-## Play
+## Playing
 
-Open `gridlock.html` in any modern browser. It runs fully offline, with touch controls on phones and keyboard/mouse on desktop.
+Open `gridlock.html` in a browser and press Play Solo. It works offline, with touch controls on a phone and keyboard and mouse on a computer. Saves live in the browser's local storage, so they stay on that device.
 
-## What's in the game
+On Android, install the APK from `android/apk/`. The first time, Android will ask you to allow installs from your browser or file manager.
 
-- **City and countryside:** a city, farmland and docks, with traffic, pedestrians, weather, a day/night cycle and radio.
-- **Cars:** stealing (lock picking, hotwiring, alarms), garages per property, a modular workshop where every part has its own condition, wear, repairs and slow DIY fixes, a mod shop, insurance and towing.
-- **Marketplace:** buy and sell cars and parts, meet in person, inspect cars, haggle, and deal with scammers.
-- **Crime and law:** wanted levels, witnesses, surrender and arrest, fines, police who also go after violent NPCs, and security that throws troublemakers out.
-- **Work and business:** jobs, street gigs, missions, heists, property, businesses, clubs, farms and drug labs.
-- **Weapons:** including a gun workshop.
+## What's in it
 
-## Build
+- **The city and around it:** downtown, the docks, small towns, forest and farmland, with traffic, people going about their day, weather, day and night, and radio stations.
+- **Cars:** steal them however you like, keep them in garages, and look after them. Every part wears out on its own, and you can repair, swap or upgrade it.
+- **The marketplace:** buy and sell cars and parts on your phone, haggle, meet people in person, and try not to get scammed.
+- **The law:** witnesses phone you in, the stars go up, and the police come looking. You can lose them, hide, bribe one, or give yourself up.
+- **Ways to make money:** payphone jobs, small favours for people on the street, gang work, heists, businesses, farms and property.
+- **Weapons**, including a workshop for customising guns.
 
-The game is written as plain JavaScript files in `src/`, which are concatenated into one HTML file:
+## How the code is laid out
+
+The game is plain JavaScript in `src/`, with no engine and no dependencies. `tools/build.py` joins the files into `gridlock.html`:
 
 ```
-python3 tools/build.py        # writes gridlock.html
+python3 tools/build.py
 ```
 
-The load order is the file list in `tools/build.py`. Later files override earlier ones: a function is renamed in its original file and wrapped in a later one.
+Files load in the order listed in `tools/build.py`, and later files change earlier ones. The usual pattern is to keep the original function and wrap it in a later file, so a new feature lives in its own file instead of being spread through old code.
 
 ### Android
 
-`android/GridlockSanVarro/` is an Android Studio project that loads the game from `app/src/main/assets/index.html`. To update it:
+`android/GridlockSanVarro/` is an Android Studio project that shows the game in a full-screen WebView, loading it from `app/src/main/assets/index.html`. After rebuilding the game, copy it in:
 
 ```
 cp gridlock.html android/GridlockSanVarro/app/src/main/assets/index.html
 ```
 
-Then build from Android Studio. You can also use `tools/build_apk.py` to build a signed APK without Gradle (it needs your own keystore) and `tools/check_apk.py` to check it.
+Then build it in Android Studio. If you don't have the Android SDK, `tools/build_apk.py` can produce a signed APK with plain Python (you'll need your own keystore), and `tools/check_apk.py` checks the result.
 
-### LAN / online
+### Multiplayer
 
-`lan/` holds a small LAN server (`lan-server.js`) and its copy of the game.
+The app can host a LAN game: friends on the same Wi-Fi join from the app or by opening the host's address in a browser. To host from a computer instead, run `node lan-server.js` from the `lan/` folder.
+
+### Website
+
+The site at https://lionblaze55.github.io/gridlock/ is served from the `docs/` folder. `docs/play/index.html` is a copy of `gridlock.html`, so the browser version on the site is always the latest release.
 
 ## Tests
 
-`tests/` holds Playwright scripts used during development. Each `.js` file runs inside the game page:
+`tests/` has the Playwright scripts used during development. Each `.js` file runs inside the game page:
 
 ```
 pip install playwright && playwright install chromium
 python3 tests/run.py tests/smoke.js
 ```
 
-Set `CHROME=/path/to/chrome` to use a specific browser, and `HTML=/path/to/gridlock.html` to test a different build. The older scripts in `tools/test*.py` still contain absolute paths from the original development machine.
+Set `CHROME=/path/to/chrome` to use a particular browser, or `HTML=/path/to/gridlock.html` to test another build. Some of the older scripts in `tools/test*.py` still have paths from the original development machine in them.
 
 ## License
 
