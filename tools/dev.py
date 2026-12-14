@@ -11,7 +11,9 @@
     python3 tools/dev.py new NAME "Title"   start a new module src/zz_NAME.js with a header, added at the end of the build
     python3 tools/dev.py serve [PORT]       serve gridlock.html on your network so a phone can open it
     python3 tools/dev.py test [FILES...]    run the regression tests (tests/suite.txt) and compare with tests/baseline.json
-    python3 tools/dev.py release VERSION    bump the Android version, build, copy the game everywhere it lives, build the APK
+    python3 tools/dev.py release VERSION    bump the Android version and copy the game into the app; tagging v<VERSION>
+                                            makes GitHub Actions build, sign and publish the APK
+    python3 tools/dev.py apk [KEYDIR]       build and sign the APK into dist/ (what the Action runs; needs the release key)
 
 Only the Python standard library is needed, except for `test`, which needs Playwright (pip install playwright;
 playwright install chromium, or set CHROME=/path/to/chrome). `node` is used for the syntax check when it is installed.
@@ -33,7 +35,8 @@ import jsscan  # noqa: E402
 GRADLE = ROOT / 'android/GridlockSanVarro/app/build.gradle.kts'
 ASSET = ROOT / 'android/GridlockSanVarro/app/src/main/assets/index.html'
 COPIES = [ASSET, ROOT / 'lan/gridlock.html']
-APK = ROOT / 'android/apk/Gridlock-SanVarro.apk'
+DIST = ROOT / 'dist'                      # build output: APK, project zip, release notes (not committed)
+CERT = ROOT / 'android/signing-cert.pem'   # public half of the release key; the private half is the SIGNING_KEY secret
 
 RED, YEL, GRN, DIM, OFF = ('\033[31m', '\033[33m', '\033[32m', '\033[2m', '\033[0m') if sys.stdout.isatty() else ('',) * 5
 
@@ -289,41 +292,81 @@ def cmd_serve(args, path='gridlock.html'):
         httpd.serve_forever()
 
 
+def gradle_version():
+    g = GRADLE.read_text()
+    return int(re.search(r'versionCode\s*=\s*(\d+)', g).group(1)), re.search(r'versionName\s*=\s*"([^"]*)"', g).group(1)
+
+
+def changelog_section(ver):
+    """The CHANGELOG entry for a version, used as the GitHub release notes."""
+    txt = (ROOT / 'CHANGELOG.md').read_text()
+    m = re.search(r'^## ' + re.escape(ver) + r'\b.*?(?=^## |\Z)', txt, re.M | re.S)
+    return m.group(0).strip() if m else f'Gridlock {ver}'
+
+
+def cmd_apk(args):
+    """Build and sign the APK and zip the Android project into dist/. Needs the release key:
+    pass the folder holding gridlock-key.pem (GitHub Actions writes the SIGNING_KEY secret there), or keep the key
+    in android/signing/. The certificate always comes from android/signing-cert.pem, so every build is signed by
+    the same key and updates install over each other. Refuses to sign with a missing or mismatched key."""
+    keydir = Path(args[0]) if args else ROOT / 'android/signing'
+    if not (keydir / 'gridlock-key.pem').exists():
+        print(f'{RED}no release key at {keydir}/gridlock-key.pem.{OFF} Releases are built and signed by GitHub Actions; see wiki/dev/Release-Checklist.md'); return 1
+    shutil.copy(CERT, keydir / 'gridlock-cert.pem')
+    if cmd_build([]) != 0:
+        return 1
+    code, ver = gradle_version()
+    html = ROOT / 'gridlock.html'
+    for dst in COPIES:
+        if dst.read_bytes() != html.read_bytes():
+            print(f'{YEL}{dst.relative_to(ROOT)} was out of date; using the fresh build{OFF}'); shutil.copy(html, dst)
+    shutil.rmtree(DIST, ignore_errors=True); DIST.mkdir()
+    apk = DIST / 'Gridlock-SanVarro.apk'
+    r = subprocess.run([sys.executable, str(ROOT / 'tools/build_apk.py'), str(html), str(ROOT / 'android/icon-512.png'), str(apk), str(keydir), str(code), ver], env=dict(os.environ, APK_REQUIRE_KEY='1'))
+    if r.returncode:
+        return 1
+    for extra in ('.dex', '.manifest', '.arsc'):
+        Path(str(apk) + extra).unlink(missing_ok=True)
+    r = subprocess.run([sys.executable, str(ROOT / 'tools/check_apk.py'), str(apk)], capture_output=True, text=True)
+    print(r.stdout.strip().split('\n')[-1])
+    if 'ALL CHECKS PASSED' not in r.stdout:
+        print(r.stdout); print(f'{RED}the APK check failed{OFF}'); return 1
+    proj = ROOT / 'android/GridlockSanVarro'
+    with zipfile.ZipFile(DIST / 'Gridlock-Android-Project.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+        for p in proj.rglob('*'):
+            rel = p.relative_to(proj.parent)
+            if p.is_file() and not any(part in ('build', '.gradle', 'signing') for part in rel.parts):
+                z.write(p, rel)
+    (DIST / 'notes.md').write_text(changelog_section(ver) + '\n')
+    print(f'{GRN}dist/: Gridlock-SanVarro.apk {ver} (versionCode {code}), Gridlock-Android-Project.zip, notes.md{OFF}')
+    return 0
+
+
 def cmd_release(args):
-    """Version bump and packaging. Writing the CHANGELOG entry, committing and pushing are left to you."""
+    """Prepare a release: bump the Android version, copy the game into the app and LAN folders, refresh the code map.
+    The APK itself is built and signed by GitHub Actions when you push the tag (.github/workflows/android.yml)."""
     if not args or not re.match(r'^\d+\.\d+$', args[0]):
-        print('usage: dev.py release VERSION   e.g. dev.py release 2.08'); return 2
+        print('usage: dev.py release VERSION   e.g. dev.py release 2.09'); return 2
     ver = args[0]
+    if cmd_lint([]) != 0:
+        print(f'{RED}fix the lint errors first{OFF}'); return 1
     g = GRADLE.read_text()
     code = int(re.search(r'versionCode\s*=\s*(\d+)', g).group(1)) + 1
     g = re.sub(r'versionCode\s*=\s*\d+', f'versionCode = {code}', g)
-    g = re.sub(r'versionName\s*=\s*"[^"]*"', f'versionName = "{ver}"', g)
-    if cmd_lint([]) != 0:
-        print(f'{RED}fix the lint errors first{OFF}'); return 1
-    GRADLE.write_text(g)
+    GRADLE.write_text(re.sub(r'versionName\s*=\s*"[^"]*"', f'versionName = "{ver}"', g))
     print(f'android version {ver} (versionCode {code})')
     html = ROOT / 'gridlock.html'
     for dst in COPIES:
         dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy(html, dst); print(f'copied to {dst.relative_to(ROOT)}')
-    sign = ROOT / 'android/signing'
-    if (sign / 'gridlock-key.pem').exists():
-        subprocess.run([sys.executable, str(ROOT / 'tools/build_apk.py'), str(html), str(ROOT / 'android/icon-512.png'), str(APK), str(sign), str(code), ver], check=True)
-        r = subprocess.run([sys.executable, str(ROOT / 'tools/check_apk.py'), str(APK)], capture_output=True, text=True)
-        print(r.stdout.strip().split('\n')[-1])
-        if 'ALL CHECKS PASSED' not in r.stdout:
-            print(f'{RED}the APK check failed{OFF}'); return 1
-    else:
-        print(f'{YEL}no android/signing/ keys here, so no APK was built. The Gradle project and the GitHub Action can still build one.{OFF}')
-    proj = ROOT / 'android/GridlockSanVarro'
-    zp = ROOT / 'android/Gridlock-Android-Project.zip'
-    with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as z:
-        for p in proj.rglob('*'):
-            rel = p.relative_to(proj.parent)
-            if p.is_file() and not any(part in ('build', '.gradle') for part in rel.parts):
-                z.write(p, rel)
-    print(f'zipped {zp.relative_to(ROOT)}')
     cmd_map([])
-    print(f'\nNext: add a "## {ver} — ..." entry at the top of CHANGELOG.md, then commit and push.')
+    if not re.search(r'^## ' + re.escape(ver) + r'\b', (ROOT / 'CHANGELOG.md').read_text(), re.M):
+        print(f'{YEL}add a "## {ver} — ..." entry at the top of CHANGELOG.md (it becomes the release notes){OFF}')
+    print(f'''
+Next:
+  git commit -am "v{ver}: ..."
+  git tag v{ver}
+  git push origin main v{ver}
+GitHub Actions then builds and signs the APK and publishes it as release v{ver}.''')
     return 0
 
 
@@ -375,7 +418,7 @@ def cmd_test(args):
     return 1 if still else 0
 
 
-CMDS = {'build': cmd_build, 'lint': cmd_lint, 'who': cmd_who, 'grep': cmd_grep, 'map': cmd_map, 'site': cmd_site, 'wiki': cmd_site, 'new': cmd_new, 'serve': cmd_serve, 'test': cmd_test, 'release': cmd_release}
+CMDS = {'build': cmd_build, 'lint': cmd_lint, 'who': cmd_who, 'grep': cmd_grep, 'map': cmd_map, 'site': cmd_site, 'wiki': cmd_site, 'new': cmd_new, 'serve': cmd_serve, 'test': cmd_test, 'apk': cmd_apk, 'release': cmd_release}
 
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in CMDS:

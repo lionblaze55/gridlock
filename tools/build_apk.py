@@ -219,6 +219,8 @@ def build_arsc():
 def load_key(keydir):
     os.makedirs(keydir, exist_ok=True); kp, cp = os.path.join(keydir, 'gridlock-key.pem'), os.path.join(keydir, 'gridlock-cert.pem')
     if not os.path.exists(kp):
+        if os.environ.get('APK_REQUIRE_KEY'):   # CI: never sign with a throwaway key, or updates stop installing
+            sys.exit(f'no signing key at {kp}: set the SIGNING_KEY secret (see wiki/dev/Release-Checklist.md)')
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         nm = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Gridlock San Varro'), x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'Gridlock')])
         now = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
@@ -227,6 +229,9 @@ def load_key(keydir):
         open(kp, 'wb').write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
         open(cp, 'wb').write(cert.public_bytes(serialization.Encoding.PEM))
     key = serialization.load_pem_private_key(open(kp, 'rb').read(), None); cert = x509.load_pem_x509_certificate(open(cp, 'rb').read())
+    pub = serialization.PublicFormat.SubjectPublicKeyInfo
+    if key.public_key().public_bytes(serialization.Encoding.DER, pub) != cert.public_key().public_bytes(serialization.Encoding.DER, pub):
+        sys.exit(f'the signing key in {kp} does not match the certificate in {cp}')
     return key, cert
 
 # ============================================================ zip + v2 signature

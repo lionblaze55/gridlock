@@ -2,7 +2,7 @@
 
 Gridlock is a top-down open-world crime game for phones and browsers, in the spirit of the first GTA games. This wiki explains what's in the game and how it works, for players and for anyone who wants to change the code.
 
-**Play:** https://lionblaze55.github.io/gridlock/ · **Download:** [Android APK](../android/apk/Gridlock-SanVarro.apk) · **Changes:** [CHANGELOG](../CHANGELOG.md)
+**Play:** https://lionblaze55.github.io/gridlock/ · **Download:** [Android APK](https://github.com/lionblaze55/gridlock/releases/latest/download/Gridlock-SanVarro.apk) · **Changes:** [CHANGELOG](../CHANGELOG.md)
 
 ## Playing the game
 

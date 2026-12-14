@@ -13,3 +13,6 @@ __pycache__/
 _site/
 docs/play/
 docs/wiki/
+dist/
+android/apk/
+**/signing/

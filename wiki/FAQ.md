@@ -16,7 +16,7 @@ Settings → Graphics → Low, and consider turning Lighting off. The game also 
 Settings → Button size.
 
 **How do I install the APK?**
-Download it on your phone and open it. Android asks you to allow installs from your browser or file manager the first time. If you're updating, the new version installs over the old one and keeps your saves, as long as both came from the same place (the APK in this repo, or the GitHub Action build; they're signed with different keys).
+Download it on your phone and open it. Android asks you to allow installs from your browser or file manager the first time. If you're updating, the new version installs over the old one and keeps your saves. Releases from 2.09 on are signed on GitHub with a new key, so if you installed an APK from before that, Android will refuse the update: uninstall the old one first (this deletes its saves), then install the new one. After that, every update installs normally.
 
 **Can I play online with friends from the website?**
 Not from the website. Online rooms only work in the Claude-hosted version. With the Android app you can host a LAN game for friends on the same Wi-Fi. See [Multiplayer](Multiplayer.md).

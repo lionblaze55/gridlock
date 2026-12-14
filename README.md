@@ -2,13 +2,13 @@
 
 A top-down open-world crime game for phones and the browser, in the spirit of the first GTA games. The whole thing is one HTML file you can open anywhere, and there's an Android app with LAN multiplayer.
 
-**Play it:** https://lionblaze55.github.io/gridlock/ · **Android:** [Gridlock-SanVarro.apk](android/apk/Gridlock-SanVarro.apk) · **Wiki:** [player guide and developer docs](wiki/Home.md) · **What's new:** [CHANGELOG.md](CHANGELOG.md)
+**Play it:** https://lionblaze55.github.io/gridlock/ · **Android:** [Gridlock-SanVarro.apk](https://github.com/lionblaze55/gridlock/releases/latest/download/Gridlock-SanVarro.apk) (latest release) · **Wiki:** [player guide and developer docs](wiki/Home.md) · **What's new:** [CHANGELOG.md](CHANGELOG.md)
 
 ## Playing
 
 Open `gridlock.html` in a browser and press Play Solo. It works offline, with touch controls on a phone and keyboard and mouse on a computer. Saves live in the browser's local storage, so they stay on that device.
 
-On Android, install the APK from `android/apk/`. The first time, Android will ask you to allow installs from your browser or file manager.
+On Android, install the APK from the [latest release](https://github.com/lionblaze55/gridlock/releases/latest). The first time, Android will ask you to allow installs from your browser or file manager.
 
 ## What's in it
 
@@ -30,7 +30,7 @@ python3 tools/dev.py who update     # where a function is declared and every fil
 python3 tools/dev.py serve          # open the game on your phone over Wi-Fi
 python3 tools/dev.py test           # browser regression tests (needs Playwright)
 python3 tools/dev.py site --serve   # build the website (landing page, game, wiki) and preview it
-python3 tools/dev.py release 2.xx   # version bump, copies, APK, project zip
+python3 tools/dev.py release 2.xx   # version bump and copies; then tag v2.xx and GitHub builds, signs and publishes the APK
 ```
 
 Files load in the order listed in `tools/build.py`, and later files change earlier ones by wrapping their functions, so a new feature lives in its own file instead of being spread through old code. Start with [Architecture](wiki/dev/Architecture.md) and [Conventions](wiki/dev/Conventions.md) in the wiki, and see [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -43,7 +43,11 @@ Files load in the order listed in `tools/build.py`, and later files change earli
 cp gridlock.html android/GridlockSanVarro/app/src/main/assets/index.html
 ```
 
-Then build it in Android Studio. If you don't have the Android SDK, `tools/build_apk.py` can produce a signed APK with plain Python (you'll need your own keystore), and `tools/check_apk.py` checks the result.
+Then build it in Android Studio. If you don't have the Android SDK, `tools/build_apk.py` can produce a signed APK with plain Python (it makes its own key the first time), and `tools/check_apk.py` checks the result.
+
+### Releases
+
+Release APKs are built and signed on GitHub, not on anyone's computer. `.github/workflows/android.yml` builds a signed APK on every push to `main` (download it from the run's Artifacts) and, when you push a tag like `v2.09`, publishes it as a GitHub release with the changelog entry as notes. The private signing key lives only in the repository's `SIGNING_KEY` secret; its certificate is `android/signing-cert.pem`. See [Release checklist](wiki/dev/Release-Checklist.md).
 
 ### Multiplayer
 
