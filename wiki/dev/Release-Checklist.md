@@ -9,14 +9,13 @@ Releases are built and signed by GitHub Actions. Nobody needs the signing key on
    - If you touched multiplayer, run `tools/test_mp.py`.
 2. **Changelog:** add `## 2.xx — Short title` at the top of `CHANGELOG.md`. Say what changed for players first, in plain words, then anything technical. This becomes the release notes.
 3. **Prepare:** `python3 tools/dev.py release 2.xx`. It raises `versionCode` by one, sets `versionName` in `android/GridlockSanVarro/app/build.gradle.kts`, copies `gridlock.html` into the Android app and `lan/`, and refreshes the [code map](Code-Map.md).
-4. **Commit, tag and push:**
+4. **Commit and push:**
    ```
    git commit -am "v2.xx: ..."
-   git tag v2.xx
-   git push origin main v2.xx
+   git push
    ```
 5. **GitHub does the rest:**
-   - `android.yml` builds the APK, signs it with the release key, checks it, and publishes **release v2.xx** with `Gridlock-SanVarro.apk` and `Gridlock-Android-Project.zip` attached. The website's download button always points at the latest release.
+   - `android.yml` builds the APK, signs it with the release key and checks it. Because version 2.xx has no release yet, it also publishes **release v2.xx** (and creates the tag) with `Gridlock-SanVarro.apk` and `Gridlock-Android-Project.zip` attached. The website's download button always points at the latest release.
    - `pages.yml` rebuilds the website, with the game at `/play`, the wiki, and the version number from the changelog.
    - `check.yml` runs lint and the smoke tests.
 6. **Claude-hosted version:** publish the new `gridlock.html` to the artifact.

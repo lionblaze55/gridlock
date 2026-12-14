@@ -5,7 +5,7 @@ Nothing changes in how the game plays.
 - **Releases come from GitHub now.** Every release APK is built and signed by GitHub Actions and published on the repository's Releases page, with this changelog entry as the notes. The website's download button always gets the latest one.
 - **A new signing key.** The old one had been committed to the repository, so anyone could have signed an app that looked like an update. The new private key lives only in a GitHub secret. **If you installed an earlier APK, uninstall it once before installing this one** (Android refuses an update signed with a different key, and uninstalling deletes that install's saves). From here on, updates install normally.
 - Every push to `main` also builds a signed test APK, which you can download from the Actions run.
-- `tools/dev.py apk` builds and signs into `dist/`, and refuses to use a missing key or one that doesn't match `android/signing-cert.pem`. `tools/dev.py release` now just prepares the version; pushing the tag does the rest.
+- `tools/dev.py apk` builds and signs into `dist/`, and refuses to use a missing key or one that doesn't match `android/signing-cert.pem`. `tools/dev.py release` now just prepares the version; pushing it does the rest.
 
 ## 2.08 — Documentation, a wiki, and tidier code
 Nothing changes in how the game plays. This release is for people reading or changing the code, plus a wiki for players.

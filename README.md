@@ -30,7 +30,7 @@ python3 tools/dev.py who update     # where a function is declared and every fil
 python3 tools/dev.py serve          # open the game on your phone over Wi-Fi
 python3 tools/dev.py test           # browser regression tests (needs Playwright)
 python3 tools/dev.py site --serve   # build the website (landing page, game, wiki) and preview it
-python3 tools/dev.py release 2.xx   # version bump and copies; then tag v2.xx and GitHub builds, signs and publishes the APK
+python3 tools/dev.py release 2.xx   # version bump and copies; push it and GitHub builds, signs and publishes the APK
 ```
 
 Files load in the order listed in `tools/build.py`, and later files change earlier ones by wrapping their functions, so a new feature lives in its own file instead of being spread through old code. Start with [Architecture](wiki/dev/Architecture.md) and [Conventions](wiki/dev/Conventions.md) in the wiki, and see [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -47,7 +47,7 @@ Then build it in Android Studio. If you don't have the Android SDK, `tools/build
 
 ### Releases
 
-Release APKs are built and signed on GitHub, not on anyone's computer. `.github/workflows/android.yml` builds a signed APK on every push to `main` (download it from the run's Artifacts) and, when you push a tag like `v2.09`, publishes it as a GitHub release with the changelog entry as notes. The private signing key lives only in the repository's `SIGNING_KEY` secret; its certificate is `android/signing-cert.pem`. See [Release checklist](wiki/dev/Release-Checklist.md).
+Release APKs are built and signed on GitHub, not on anyone's computer. `.github/workflows/android.yml` builds a signed APK on every push to `main` (download it from the run's Artifacts) and, when the app version has no release yet, publishes it as a GitHub release with the changelog entry as notes. The private signing key lives only in the repository's `SIGNING_KEY` secret; its certificate is `android/signing-cert.pem`. See [Release checklist](wiki/dev/Release-Checklist.md).
 
 ### Multiplayer
 

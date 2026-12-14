@@ -11,8 +11,8 @@
     python3 tools/dev.py new NAME "Title"   start a new module src/zz_NAME.js with a header, added at the end of the build
     python3 tools/dev.py serve [PORT]       serve gridlock.html on your network so a phone can open it
     python3 tools/dev.py test [FILES...]    run the regression tests (tests/suite.txt) and compare with tests/baseline.json
-    python3 tools/dev.py release VERSION    bump the Android version and copy the game into the app; tagging v<VERSION>
-                                            makes GitHub Actions build, sign and publish the APK
+    python3 tools/dev.py release VERSION    bump the Android version and copy the game into the app; pushing that makes
+                                            GitHub Actions build, sign and publish the APK as release v<VERSION>
     python3 tools/dev.py apk [KEYDIR]       build and sign the APK into dist/ (what the Action runs; needs the release key)
 
 Only the Python standard library is needed, except for `test`, which needs Playwright (pip install playwright;
@@ -344,7 +344,8 @@ def cmd_apk(args):
 
 def cmd_release(args):
     """Prepare a release: bump the Android version, copy the game into the app and LAN folders, refresh the code map.
-    The APK itself is built and signed by GitHub Actions when you push the tag (.github/workflows/android.yml)."""
+    The APK itself is built and signed by GitHub Actions when this is pushed (.github/workflows/android.yml): a new
+    versionName with no release yet gets one."""
     if not args or not re.match(r'^\d+\.\d+$', args[0]):
         print('usage: dev.py release VERSION   e.g. dev.py release 2.09'); return 2
     ver = args[0]
@@ -364,8 +365,7 @@ def cmd_release(args):
     print(f'''
 Next:
   git commit -am "v{ver}: ..."
-  git tag v{ver}
-  git push origin main v{ver}
+  git push
 GitHub Actions then builds and signs the APK and publishes it as release v{ver}.''')
     return 0
 

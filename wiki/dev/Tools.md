@@ -15,7 +15,7 @@ One entry point for everyday work. It needs only Python 3 (plus Playwright for `
 | `python3 tools/dev.py new NAME "Title"` | Creates `src/zz_NAME.js` with a header and adds it to the end of the build. |
 | `python3 tools/dev.py serve [PORT]` | Serves the folder on your network and prints the address to open on your phone. |
 | `python3 tools/dev.py test [FILES…]` | Runs the browser regression tests and compares them with the known baseline. |
-| `python3 tools/dev.py release VERSION` | Lints, bumps the Android version, copies the game to the app and LAN folders and refreshes the code map. Then you tag the release and GitHub builds the APK. |
+| `python3 tools/dev.py release VERSION` | Lints, bumps the Android version, copies the game to the app and LAN folders and refreshes the code map. Push it and GitHub builds, signs and publishes the APK. |
 | `python3 tools/dev.py apk [KEYDIR]` | Builds and signs the APK and zips the Android project into `dist/`. This is what GitHub Actions runs. It needs the release key and refuses to sign with a missing or mismatched one. |
 
 ### What lint checks
@@ -73,4 +73,4 @@ Old one-off scripts from early development are in `tools/legacy/`, kept for refe
 |---|---|---|
 | `.github/workflows/check.yml` | Every push and pull request | Lint, check that the committed `gridlock.html` matches the source, and run a few smoke tests in Chromium. |
 | `.github/workflows/pages.yml` | Every push to `main` | Builds the site with `tools/dev.py site` and deploys it to GitHub Pages. |
-| `.github/workflows/android.yml` | Every push to `main`, and tags `v*` | Builds and signs the APK with the `SIGNING_KEY` secret. On a tag it also publishes a GitHub release with the APK, the Android project zip and the changelog entry. |
+| `.github/workflows/android.yml` | Every push to `main` | Builds and signs the APK with the `SIGNING_KEY` secret. When the app version has no release yet, it also publishes one, with the APK, the Android project zip and the changelog entry. |
